@@ -158,6 +158,7 @@ ol{list-style:none;margin:0;padding:0}
 </aside>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
 <script>
 {
 const HOME={id:'home',name:'Your apartment',lat:35.5555,lng:139.7402,g:'',kind:'home'};
@@ -461,46 +462,73 @@ function drawKey(){
 }
 map.on('zoomend',()=>{if(day==='plan')drawKey()});
 
-// google photos and details (key stays in this browser only)
-let gkey=load('tt-gkey',''),gcache=load('tt-gplace',{}),gerr='';const gwait={};
-const MONTH=30*864e5,ckey=p=>p.ref||p.id;
-const hasG=p=>p&&(p.kind==='idea'||p.kind==='stop');
-function gcached(p){const c=gcache[ckey(p)];return c&&Date.now()-c.t<MONTH?c:null}
+// photos: Google (key in config.js) first, then Wikipedia. Both load from their own sites, nothing is copied.
+const gkey=String(window.GKEY||'').trim();let gerr='';const gwait={};
+const sGet=(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch(e){return d}};
+const sPut=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const gcache=sGet('tt-gplace',{}),wcache=sGet('tt-wiki',{}),picC={},ckey=p=>p.ref||p.id;
+const WIKI={i0:'Ghibli Museum',i1:'TeamLab Planets',i3:'Shibuya Scramble Square',i4:'Shinjuku Gyoen',i6:'Kawasaki Daishi',i7:'Ikegami Honmon-ji',i8:'Tsukiji fish market',i9:'Toyosu Market',i13:'Omoide Yokochō',i18:'Akihabara',i19:'Nakano Broadway',i21:'Golden Gai',i22:'Tokyo Dome',i23:'Sensō-ji',i24:'Meiji Shrine',i25:'Meguro River',i26:'Chidorigafuchi',i27:'Ueno Park',i28:'Sumida Park',i29:'Kōtoku-in',i30:'Tsurugaoka Hachimangū',i31:'Hakone-Yumoto Station',i32:'Nikkō Tōshō-gū',i34:'ja:萩中公園',i45:'ja:穴守稲荷神社',i46:'ja:羽田神社',i54:'Sengaku-ji',i55:'ja:本所松坂町公園',i56:'East Gardens of the Imperial Palace',i57:'Japanese Sword Museum'};
 function gfind(p){
-  const k=ckey(p),c=gcached(p);if(c)return Promise.resolve(c);
-  if(!gkey)return Promise.reject(new Error('nokey'));
+  const k=ckey(p);if(gcache[k])return Promise.resolve(gcache[k]);
+  if(!gkey||gerr)return Promise.reject(new Error('off'));
   if(gwait[k])return gwait[k];
   return gwait[k]=fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':gkey,
-    'X-Goog-FieldMask':'places.displayName,places.rating,places.userRatingCount,places.formattedAddress,places.regularOpeningHours.weekdayDescriptions,places.photos,places.googleMapsUri,places.priceLevel,places.editorialSummary,places.websiteUri'},
+    'X-Goog-FieldMask':'places.displayName,places.rating,places.userRatingCount,places.formattedAddress,places.regularOpeningHours.weekdayDescriptions,places.photos,places.googleMapsUri,places.priceLevel,places.websiteUri'},
     body:JSON.stringify({textQuery:p.g||p.name,languageCode:'en',maxResultCount:1,locationBias:{circle:{center:{latitude:p.lat,longitude:p.lng},radius:1500}}})})
   .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('Google answered '+r.status));return j})
   .then(j=>{const g=(j.places||[])[0]||{};
-    const v={t:Date.now(),name:g.displayName&&g.displayName.text,rating:g.rating,count:g.userRatingCount,addr:g.formattedAddress,
-      hours:g.regularOpeningHours&&g.regularOpeningHours.weekdayDescriptions,url:g.googleMapsUri,web:g.websiteUri,price:g.priceLevel,sum:g.editorialSummary&&g.editorialSummary.text,
+    const v={name:g.displayName&&g.displayName.text,rating:g.rating,count:g.userRatingCount,addr:g.formattedAddress,
+      hours:g.regularOpeningHours&&g.regularOpeningHours.weekdayDescriptions,url:g.googleMapsUri,web:g.websiteUri,price:g.priceLevel,
       photos:(g.photos||[]).slice(0,6).map(x=>({name:x.name,by:(x.authorAttributions||[]).map(a=>a.displayName).filter(Boolean).join(', ')}))};
-    gcache[k]=v;keep('tt-gplace',gcache);gerr='';return v})
+    gcache[k]=v;sPut('tt-gplace',gcache);return v})
   .catch(e=>{gerr=e.message;throw e}).finally(()=>{delete gwait[k]});
 }
 function gphoto(ph,w){
   const u='u'+w;if(ph[u])return Promise.resolve(ph[u]);
   return fetch('https://places.googleapis.com/v1/'+ph.name+'/media?maxWidthPx='+w+'&skipHttpRedirect=true&key='+encodeURIComponent(gkey))
-    .then(r=>r.json()).then(j=>{if(!j.photoUri)throw new Error('no photo');ph[u]=j.photoUri;keep('tt-gplace',gcache);return j.photoUri});
+    .then(r=>r.json()).then(j=>{if(!j.photoUri)throw new Error('no photo');ph[u]=j.photoUri;sPut('tt-gplace',gcache);return j.photoUri});
 }
-function gimg(ph,w,cls){const im=h('img',{alt:'',loading:'lazy',className:cls||''});
-  gphoto(ph,w).then(u=>{im.src=u;im.onerror=()=>{if(ph['u'+w]){delete ph['u'+w];gphoto(ph,w).then(v=>{im.onerror=null;im.src=v}).catch(()=>{})}}}).catch(()=>im.remove());return im}
+function wfind(p){
+  const k=ckey(p),t=WIKI[k];if(!t)return Promise.resolve(null);if(wcache[k])return Promise.resolve(wcache[k]);
+  const m=t.match(/^(ja):(.*)$/),lang=m?m[1]:'en',title=m?m[2]:t;
+  const base='https://'+lang+'.wikipedia.org/w/api.php?format=json&origin=*&action=query&redirects=1&titles='+encodeURIComponent(title);
+  return Promise.all([fetch(base+'&prop=pageimages|info&piprop=name&inprop=url').then(r=>r.json()),
+    fetch(base+'&generator=images&gimlimit=50&prop=imageinfo&iiprop=url&iiurlwidth=800').then(r=>r.json())])
+  .then(([a,b])=>{
+    const pg=Object.values((a.query||{}).pages||{})[0]||{};
+    if(!pg.fullurl||'missing' in pg)return wcache[k]={photos:[]};
+    const lead=pg.pageimage?('File:'+pg.pageimage).replace(/_/g,' '):'';
+    const bad=/\b(logo|map|flag|icon|emblem|seal|signature|diagram|location|route|chart|crest|mon)\b/i;
+    const files=Object.values((b.query||{}).pages||{}).filter(f=>f.imageinfo&&/\.jpe?g$/i.test(f.title)&&!bad.test(f.title.replace(/[_.\-]/g,' ')));
+    files.sort((x,y)=>(y.title===lead)-(x.title===lead));
+    const v={url:pg.fullurl,photos:files.slice(0,6).map(f=>({src:f.imageinfo[0].thumburl||f.imageinfo[0].url,link:f.imageinfo[0].descriptionurl}))};
+    wcache[k]=v;sPut('tt-wiki',wcache);return v});
+}
+async function pics(p){
+  const k=ckey(p);if(k in picC)return picC[k];
+  let r=null;
+  if(gkey&&!gerr){try{const c=await gfind(p);if(c.photos&&c.photos.length)r={g:c,list:c.photos.map(ph=>({ph,by:ph.by}))}}catch(e){}}
+  if(!r){const w=await wfind(p).catch(()=>null);if(w&&w.photos.length)r={w,list:w.photos}}
+  return picC[k]=r;
+}
+function picImg(it,w,cls){
+  const im=h('img',{alt:'',loading:'lazy',className:cls||''});
+  if(it.src){im.src=it.src;im.onerror=()=>im.remove();return im}
+  gphoto(it.ph,w).then(u=>{im.src=u;im.onerror=()=>im.remove()}).catch(()=>im.remove());return im;
+}
 
 // photo cards over spots when zoomed in
 const fanL=L.layerGroup().addTo(map);let fanT=0;
 function drawFans(){clearTimeout(fanT);fanT=setTimeout(fans,150)}
 function fans(){
-  fanL.clearLayers();if(!gkey||gerr||map.getZoom()<16)return;
+  fanL.clearLayers();if(map.getZoom()<16)return;
   const b=map.getBounds();
   const pts=(day==='plan'?ideas():ofDay(day)).filter(p=>b.contains([p.lat,p.lng])).slice(0,12);
   for(const p of pts){
-    const c=gcached(p);
-    if(!c){gfind(p).then(()=>drawFans()).catch(()=>{});continue}
-    if(!c.photos||!c.photos.length)continue;
-    const el=h('div',{className:'fan'});c.photos.slice(0,3).forEach((ph,i,a)=>{const im=gimg(ph,240,'f'+(a.length===1?1:i));el.append(im)});
+    const k=ckey(p);
+    if(!(k in picC)){pics(p).then(()=>drawFans()).catch(()=>{picC[k]=null});continue}
+    const r=picC[k];if(!r)continue;
+    const el=h('div',{className:'fan'});r.list.slice(0,3).forEach((it,i,a)=>el.append(picImg(it,240,'f'+(a.length===1?1:i))));
     L.marker([p.lat,p.lng],{icon:L.divIcon({className:'fanic',html:el,iconSize:[0,0]}),zIndexOffset:-100,keyboard:false,title:'Photos of '+p.name}).on('click',()=>openPlace(p)).addTo(fanL);
   }
 }
@@ -512,43 +540,34 @@ const psheet=h('div',{className:'sheet place',hidden:true,role:'dialog','aria-la
 document.body.append(pshade,psheet);
 function place(o){psheet.hidden=!o;pshade.hidden=!o;if(!o)psheet.replaceChildren()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!psheet.hidden)place(false)});
-function keyForm(p,msg){
-  const inp=h('input',{id:'f-gkey',type:'text',autocomplete:'off',spellcheck:false,value:gkey||''});
-  return h('div',{className:'keyf'},msg?h('p',{className:'err',textContent:msg}):null,
-    h('label',{htmlFor:'f-gkey',textContent:'Your Google Maps key'}),inp,
-    h('p',{className:'fine',textContent:'Saved only in this browser on this device. It is never put on the public page.'}),
-    h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Save key',on:{click:()=>{gkey=inp.value.trim();keep('tt-gkey',gkey);gerr='';gcache={};keep('tt-gplace',gcache);credit();drawFans();openPlace(p)}}}),
-      gkey?h('button',{className:'btn q',type:'button',textContent:'Remove key',on:{click:()=>{gkey='';keep('tt-gkey','');credit();drawFans();openPlace(p)}}}):null));
-}
 function openPlace(p){
   map.closePopup();
   const body=h('div',{className:'sh-body'});
   psheet.replaceChildren(h('div',{className:'sh-top'},h('h2',{textContent:p.name}),h('button',{type:'button',className:'btn sh-close',textContent:'Close',on:{click:()=>place(false)}})),body);
   place(true);psheet.querySelector('.sh-close').focus();
-  if(!gkey){body.append(h('p',{textContent:'Add your Google Maps key to see photos, ratings and hours.'}),keyForm(p));return}
-  body.append(h('p',{className:'fine',textContent:'Loading from Google'}));
-  gfind(p).then(c=>{
+  body.append(h('p',{className:'fine',textContent:'Loading photos'}));
+  pics(p).catch(()=>null).then(r=>{
     body.replaceChildren();
-    if(c.photos&&c.photos.length){
-      body.append(h('div',{className:'strip'},...c.photos.map(ph=>gimg(ph,800))));
-      const by=[...new Set(c.photos.map(x=>x.by).filter(Boolean))].slice(0,3).join(', ');
-      body.append(h('p',{className:'fine',textContent:'Photos from Google'+(by?' by '+by:'')}));
-    }else body.append(h('p',{className:'fine',textContent:'Google has no photos for this spot.'}));
-    if(c.name&&c.name!==p.name)body.append(h('p',{className:'gname',textContent:'Google listing: '+c.name}));
-    const pr={PRICE_LEVEL_INEXPENSIVE:'¥',PRICE_LEVEL_MODERATE:'¥¥',PRICE_LEVEL_EXPENSIVE:'¥¥¥',PRICE_LEVEL_VERY_EXPENSIVE:'¥¥¥¥'}[c.price]||'';
-    if(c.rating)body.append(h('p',{className:'rate',textContent:c.rating.toFixed(1)+' ★  ('+(c.count||0).toLocaleString()+' reviews)'+(pr?'  ·  '+pr:'')}));
-    if(c.sum)body.append(h('p',{textContent:c.sum}));
-    if(p.note)body.append(h('p',{className:'fine',textContent:p.note}));
-    if(c.hours&&c.hours.length)body.append(h('details',null,h('summary',null,'Hours'),h('ul',{className:'hrs'},...c.hours.map(t=>h('li',{textContent:t})))));
+    if(r){
+      body.append(h('div',{className:'strip'},...r.list.map(it=>{const im=picImg(it,800);return it.link?h('a',{href:it.link,target:'_blank',rel:'noopener'},im):im})));
+      const by=r.g?[...new Set(r.list.map(x=>x.by).filter(Boolean))].slice(0,3).join(', '):'';
+      body.append(h('p',{className:'fine',textContent:r.g?'Photos from Google'+(by?' by '+by:''):'Photos from Wikipedia'}));
+    }else body.append(h('p',{className:'fine',textContent:'No photos found for this spot.'}));
+    const c=r&&r.g;
+    if(c&&c.name&&c.name!==p.name)body.append(h('p',{className:'gname',textContent:'Google listing: '+c.name}));
+    const pr=c?({PRICE_LEVEL_INEXPENSIVE:'¥',PRICE_LEVEL_MODERATE:'¥¥',PRICE_LEVEL_EXPENSIVE:'¥¥¥',PRICE_LEVEL_VERY_EXPENSIVE:'¥¥¥¥'}[c.price]||''):'';
+    if(c&&c.rating)body.append(h('p',{className:'rate',textContent:c.rating.toFixed(1)+' ★  ('+(c.count||0).toLocaleString()+' reviews)'+(pr?'  ·  '+pr:'')}));
+    if(p.note)body.append(h('p',{textContent:p.note}));
+    if(c&&c.hours&&c.hours.length)body.append(h('details',null,h('summary',null,'Hours'),h('ul',{className:'hrs'},...c.hours.map(t=>h('li',{textContent:t})))));
     const links=h('div',{className:'links'});
-    const gu=safe(c.url)||gmap(p);links.append(h('a',{href:gu,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
-    const w=safe(c.web);if(w)links.append(h('a',{href:w,target:'_blank',rel:'noopener',textContent:'Website'}));
+    links.append(h('a',{href:(c&&safe(c.url))||gmap(p),target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
+    const w=c&&safe(c.web);if(w)links.append(h('a',{href:w,target:'_blank',rel:'noopener',textContent:'Website'}));
+    if(r&&r.w&&safe(r.w.url))links.append(h('a',{href:r.w.url,target:'_blank',rel:'noopener',textContent:'Wikipedia'}));
     const bk=safe(p.link);if(bk)links.append(h('a',{href:bk,target:'_blank',rel:'noopener',textContent:'My booking'}));
     body.append(links,h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:p.kind==='stop'?'Edit this stop':'Plan this spot',on:{click:()=>{place(false);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}})));
-  }).catch(e=>{body.replaceChildren(h('p',{textContent:'Google did not send the details.'}),keyForm(p,e.message==='nokey'?'':e.message))});
+  });
 }
-function credit(){map.attributionControl.removeAttribution('Photos &copy; Google');if(gkey)map.attributionControl.addAttribution('Photos &copy; Google')}
-credit();
+if(gkey)map.attributionControl.addAttribution('Photos &copy; Google');
 
 // storage
 function setStatus(t){$('status').textContent=t}
