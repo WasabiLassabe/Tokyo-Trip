@@ -100,6 +100,8 @@ aside h2{font-size:22px;line-height:1.1;margin:0 0 4px}
 ol{list-style:none;margin:0;padding:0}
 .leg{font-size:14px;color:var(--soft);padding:6px 0 6px 18px;border-left:2px dashed var(--acc);margin-left:15px}
 .leg a{color:var(--acc);font-weight:600}
+.leg.late{color:#c0392b;border-left-color:#c0392b}
+.err{color:#c0392b;font-weight:600;margin:6px 0}.err:empty{display:none}
 .stop{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
 .num{flex:none;width:32px;height:32px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;display:grid;place-items:center}
 .num.home{background:var(--home);color:var(--bg)}
@@ -315,13 +317,14 @@ function popFor(p){
     return box;
   }
   box.append(h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
+  const er=h('p',{className:'err',role:'alert'});
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
     const tm=h('input',{id:'f-time',type:'time',value:p.time||''}),te=h('input',{id:'f-end',type:'time',value:p.end||''}),hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
     box.append(h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
-      h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,
+      h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er,
       h('div',{className:'row'},
-        h('button',{className:'btn',type:'button',textContent:'Save',on:{click:()=>{snap();stops[p.id]={...p,time:tm.value,end:te.value,home:hm.checked,link:safe(lk.value)};saveStops();map.closePopup();draw()}}}),
+        h('button',{className:'btn',type:'button',textContent:'Save',on:{click:()=>{const n={...p,time:tm.value,end:te.value,home:hm.checked,link:safe(lk.value)};const e=clash(n,p.id);if(e){er.textContent=e;return}snap();stops[p.id]=n;saveStops();map.closePopup();draw()}}}),
         h('button',{className:'btn q',type:'button',textContent:'Remove from day',on:{click:()=>{snap();delete stops[p.id];saveStops();map.closePopup();draw()}}})));
     return box;
   }
@@ -335,10 +338,11 @@ function popFor(p){
   const sel=h('select',{id:'f-day'},...DAYS.map(x=>h('option',{value:x.k,textContent:fmt(x.d,{weekday:'short',month:'short',day:'numeric'}),selected:x.k===pick})));
   const tm=h('input',{id:'f-time',type:'time'}),te=h('input',{id:'f-end',type:'time'}),hm=h('input',{id:'f-home',type:'checkbox'}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
   box.append(h('label',{htmlFor:'f-day',textContent:'Day'}),sel,h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
-    h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk);
+    h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er);
   const row=h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Add to day',on:{click:()=>{
-    snap();pick=sel.value;const id=uid('s');
-    stops[id]={id,kind:'stop',ref:p.id,day:sel.value,name:p.name,time:tm.value,end:te.value,home:hm.checked,link:safe(lk.value),lat:p.lat,lng:p.lng,g:p.g||'',note:p.note||'',tix:p.tix||''};
+    const id=uid('s'),n={id,kind:'stop',ref:p.id,day:sel.value,name:p.name,time:tm.value,end:te.value,home:hm.checked,link:safe(lk.value),lat:p.lat,lng:p.lng,g:p.g||'',note:p.note||'',tix:p.tix||''};
+    const e=clash(n,null);if(e){er.textContent=e;return}
+    snap();pick=sel.value;stops[id]=n;
     saveStops();map.closePopup();draw()}}}));
   if(p.kind==='idea')row.append(h('button',{className:'btn q',type:'button',textContent:'Remove from plan',on:{click:()=>{
     snap();if(p.custom){delete custom[p.id];keep('tt-ideas',custom)}else{hidden.push(p.id);keep('tt-hidden',hidden)}
@@ -346,6 +350,22 @@ function popFor(p){
   box.append(row);
   return box;
 }
+// schedule checks: no double booking, no overlaps, enough time to travel
+const toM=t=>{const[H,M]=t.split(':').map(Number);return H*60+M};
+const fromM=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const finM=s=>toM(s.end||s.time);
+const goMin=(a,b)=>a.home?legMin(a,HOME)+legMin(HOME,b):legMin(a,b);
+function clash(c,skip){
+  if(c.time&&c.end&&toM(c.end)<=toM(c.time))return'The end time has to be after the start time.';
+  const others=ofDay(c.day).filter(x=>x.id!==skip);
+  if(c.ref&&others.some(x=>x.ref===c.ref))return'This is already on '+short(c.day)+'.';
+  if(!c.time){if(c.end)return'Add a start time too.';return''}
+  const c0=toM(c.time),c1=finM(c),timed=others.filter(x=>x.time);
+  for(const x of timed){const x0=toM(x.time),x1=finM(x);if(x0===c0||(c0<x1&&x0<c1))return'This overlaps '+x.name+' ('+when(x)+').'}
+  const before=timed.filter(x=>toM(x.time)<c0).pop(),after=timed.find(x=>toM(x.time)>c0);
+  if(before){const m=goMin(before,c),ok=finM(before)+m;if(ok>c0)return'After '+before.name+(before.end?' ends at '+fmtT(before.end):' at '+fmtT(before.time))+', it takes about '+m+' min to get here. Start at '+(ok<1440?fmtT(fromM(ok)):'a later time')+' or later.'}
+  if(after){const m=goMin(c,after),lat=toM(after.time)-m;if(c1>lat)return'It takes about '+m+' min to get from here to '+after.name+' at '+fmtT(after.time)+'. '+(lat>c0?'End by '+fmtT(fromM(lat))+' or earlier.':'Pick an earlier time.')}
+  return''}
 function openAt(p){L.popup({maxWidth:300}).setLatLng([p.lat,p.lng]).setContent(popFor(p)).openOn(map)}
 
 L.marker([HOME.lat,HOME.lng],{icon:mk('home',{size:36}),zIndexOffset:900}).bindTooltip('Home',{permanent:true,interactive:true,direction:'bottom',offset:[0,14],className:'stlabel'}).on('click',()=>openAt(HOME)).addTo(homeL);
@@ -402,21 +422,22 @@ function drawDay(fit){
   const hi=h('span',{className:'mk sm'});hi.style.setProperty('--c',CAT.home.color);hi.style.setProperty('--s','30px');hi.innerHTML=glyph(CAT.home);
   ol.append(h('li',{className:'stop'},hi,h('div',null,h('button',{className:'name',type:'button',textContent:'Your apartment',on:{click:()=>{map.setView([HOME.lat,HOME.lng],15);openAt(HOME)}}}),h('div',{className:'t',textContent:'Start'}))));
   if(!list.length)ol.append(h('li',{className:'empty',textContent:'Nothing on this day yet. Add spots from the Plan tab.'}));
-  let prev=HOME;
-  const legRow=(a,b)=>{const m=legMin(a,b);const lb=b.time?minus(b.time,m):'';ol.append(h('li',{className:'leg'},leg(a,b)+(lb?' · leave by '+fmtT(lb):'')+' · ',h('a',{href:groute(a,b),target:'_blank',rel:'noopener',textContent:'Route'})))};
+  let prev=HOME,ready=null;
+  const legRow=(a,b)=>{const m=legMin(a,b);const lb=b.time?minus(b.time,m):'';const late=ready!=null&&b.time&&ready+m>toM(b.time);
+    ol.append(h('li',{className:'leg'+(late?' late':'')},(late?'Not enough time to get here · ':'')+leg(a,b)+(lb?' · leave by '+fmtT(lb):'')+' · ',h('a',{href:groute(a,b),target:'_blank',rel:'noopener',textContent:'Route'})))};
   list.forEach((s,i)=>{
     legRow(prev,s);
     const c=CAT[catOf(s)]||CAT.other;const ic=h('span',{className:'mk sm'});ic.style.setProperty('--c',c.color);ic.style.setProperty('--s','30px');ic.innerHTML=glyph(c)+'<b>'+(i+1)+'</b>';
     ol.append(h('li',{className:'stop'},ic,h('div',null,
       h('button',{className:'name',type:'button',textContent:s.name,on:{click:()=>{map.setView([s.lat,s.lng],Math.max(map.getZoom(),15));openAt(s)}}}),
       h('div',{className:'t',textContent:when(s)+' · '+c.label}))));
-    prev=s;
+    prev=s;ready=s.time?finM(s):null;
     if(s.home){
       const m=legMin(s,HOME);let back='';if(s.end){const[H,M]=s.end.split(':').map(Number);const x=H*60+M+m;if(x<24*60)back=String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')}
       ol.append(h('li',{className:'leg'},leg(s,HOME)+' · ',h('a',{href:groute(s,HOME),target:'_blank',rel:'noopener',textContent:'Route'})));
       const hb=h('span',{className:'mk sm'});hb.style.setProperty('--c',CAT.home.color);hb.style.setProperty('--s','30px');hb.innerHTML=glyph(CAT.home);
       ol.append(h('li',{className:'stop'},hb,h('div',null,h('span',{className:'name',textContent:'Back home'}),h('div',{className:'t',textContent:back?'About '+fmtT(back):'After '+s.name}))));
-      prev=HOME}
+      prev=HOME;if(ready!=null)ready+=m}
   });
   if(fit)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{padding:[40,40],maxZoom:14});
 }
