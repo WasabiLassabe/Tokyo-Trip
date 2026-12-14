@@ -320,7 +320,7 @@ function popFor(p){
   const er=h('p',{className:'err',role:'alert'});
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
-    const tm=h('input',{id:'f-time',type:'time',value:p.time||''}),te=h('input',{id:'f-end',type:'time',value:p.end||''}),hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
+    const tm=slotSel('f-time',p.time),te=slotSel('f-end',p.end),hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
     box.append(h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
       h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er,
       h('div',{className:'row'},
@@ -336,7 +336,7 @@ function popFor(p){
   if(on.length)box.append(h('p',{textContent:'On '+on.map(s=>short(s.day)+(s.time?' '+fmtT(s.time):'')).join(', ')}));
   let ty=null;if(p.kind==='idea'&&p.custom){ty=typeSel(p.cat);box.append(h('label',{htmlFor:'f-type',textContent:'Type'}),ty);ty.addEventListener('change',()=>{snap();if(p.custom){custom[p.id].cat=ty.value;keep('tt-ideas',custom)}else{types[p.id]=ty.value;keep('tt-types',types)}draw()})}
   const sel=h('select',{id:'f-day'},...DAYS.map(x=>h('option',{value:x.k,textContent:fmt(x.d,{weekday:'short',month:'short',day:'numeric'}),selected:x.k===pick})));
-  const tm=h('input',{id:'f-time',type:'time'}),te=h('input',{id:'f-end',type:'time'}),hm=h('input',{id:'f-home',type:'checkbox'}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
+  const tm=slotSel('f-time',''),te=slotSel('f-end',''),hm=h('input',{id:'f-home',type:'checkbox'}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
   box.append(h('label',{htmlFor:'f-day',textContent:'Day'}),sel,h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
     h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er);
   const row=h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Add to day',on:{click:()=>{
@@ -350,6 +350,10 @@ function popFor(p){
   box.append(row);
   return box;
 }
+// 15-minute time slots, 5 AM first
+function slotSel(id,val){val=val||'';const v=[];for(let m=300;m<300+1440;m+=15){const x=m%1440;v.push(String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'))}
+  if(val&&!v.includes(val))v.unshift(val);
+  return h('select',{id},h('option',{value:'',textContent:'No time',selected:!val}),...v.map(t=>h('option',{value:t,textContent:fmtT(t),selected:t===val})))}
 // schedule checks: no double booking, no overlaps, enough time to travel
 const toM=t=>{const[H,M]=t.split(':').map(Number);return H*60+M};
 const fromM=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -548,10 +552,24 @@ function rideGeom(li,st){
   return out}
 const fmtMin=m=>{m=Math.max(5,Math.round(m/5)*5);return m>=60?(Math.floor(m/60)+' h '+(m%60?m%60+' min':'')).trim():m+' min'};
 function routeText(a,b){const r=trainRoute(a,b);const ln=r.legs.filter(l=>!l.w).map(l=>RAILD.L[l.li][0]);return'About '+fmtMin(r.min)+(ln.length?' · '+ln.join(' then '):' on foot')}
+// walking paths along streets (OpenStreetMap foot routing), fetched once per leg and saved on this device
+let walkC=load('tt-walk',{}),walkQ=Promise.resolve(),walkAttr=false;
+const wKey=(a,b)=>[a.lat,a.lng,b.lat,b.lng].map(x=>x.toFixed(5)).join(',');
+function walkLine(a,b,layer){
+  const ln=L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{color:'#555',weight:3,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(layer);
+  if(km(a,b)<0.06)return;
+  if(!walkAttr){walkAttr=true;map.attributionControl.addAttribution('Walking: OSM / FOSSGIS')}
+  const k=wKey(a,b),put=f=>{const o=[];for(let i=0;i<f.length;i+=2)o.push([f[i],f[i+1]]);if(o.length>1)ln.setLatLngs([[a.lat,a.lng],...o,[b.lat,b.lng]])};
+  if(walkC[k]){put(walkC[k]);return}
+  walkQ=walkQ.then(()=>fetch('https://routing.openstreetmap.de/routed-foot/route/v1/foot/'+a.lng.toFixed(5)+','+a.lat.toFixed(5)+';'+b.lng.toFixed(5)+','+b.lat.toFixed(5)+'?overview=full&geometries=geojson')
+    .then(r=>r.ok?r.json():null).then(j=>{const c=j&&j.routes&&j.routes[0]&&j.routes[0].geometry.coordinates;if(!c)return;
+      const f=[];for(const[x,y]of c)f.push(+y.toFixed(5),+x.toFixed(5));walkC[k]=f;
+      const ks=Object.keys(walkC);if(ks.length>400)delete walkC[ks[0]];keep('tt-walk',walkC);put(f)})).catch(()=>{});
+}
 function drawPaths(route,layer){
   for(let i=1;i<route.length;i++){const r=trainRoute(route[i-1],route[i]);
     for(const l of r.legs){
-      if(l.w){L.polyline(l.pts.map(p=>[p.lat,p.lng]),{color:'#555',weight:3,dashArray:'2 7',lineCap:'round',interactive:false}).addTo(layer);continue}
+      if(l.w){walkLine(l.pts[0],l.pts[1],layer);continue}
       const [n,c]=RAILD.L[l.li];
       L.polyline(rideGeom(l.li,l.st),{color:'#fff',weight:9,opacity:.9,interactive:false}).addTo(layer);
       L.polyline(rideGeom(l.li,l.st),{color:c,weight:5,opacity:1}).bindTooltip(n,{sticky:true}).addTo(layer);
