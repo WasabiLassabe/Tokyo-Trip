@@ -127,8 +127,8 @@ ol{list-style:none;margin:0;padding:0}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .leaflet-tooltip{background:var(--bg);color:var(--ink);border-color:var(--line)}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:58vh auto}aside{border-left:0;border-top:1px solid var(--line)}body{height:auto}html{height:auto}}
-body.rail #map{background:#f4f2ec}
-body.rail .seg,body.rail .legend,body.rail .qkey{display:none}
+body.rail .leaflet-tile-pane{opacity:.7}
+body.rail .legend,body.rail .qkey{display:none}
 .rlab{font-size:11px;padding:1px 4px}
 .rl{list-style:none;margin:6px 0;padding:0}
 .rl li{display:flex;align-items:center;gap:8px;font-size:14px;padding:2px 0}
@@ -452,8 +452,8 @@ function railLabels(){
 function setRail(on){
   document.body.classList.toggle('rail',on);
   map.attributionControl[on?'addAttribution':'removeAttribution']('Rail data: Mini Tokyo 3D');
-  if(on){buildRail();if(!railPrev){railPrev=map.hasLayer(sat)?sat:street;map.removeLayer(street);map.removeLayer(sat)}map.addLayer(railL);map.addLayer(railS);map.addLayer(railLab);railStyle();railLabels()}
-  else{map.removeLayer(railL);map.removeLayer(railS);map.removeLayer(railLab);railHi=-1;if(railPrev){map.addLayer(railPrev);railPrev=null}}
+  if(on){buildRail();map.addLayer(railL);map.addLayer(railS);map.addLayer(railLab);railStyle();railLabels()}
+  else{map.removeLayer(railL);map.removeLayer(railS);map.removeLayer(railLab);railHi=-1}
 }
 map.on('zoomend',()=>{if(day==='rail')railStyle()});
 map.on('moveend',railLabels);
