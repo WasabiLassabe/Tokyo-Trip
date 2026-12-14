@@ -158,7 +158,6 @@ ol{list-style:none;margin:0;padding:0}
 </aside>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="config.js"></script>
 <script>
 {
 const HOME={id:'home',name:'Your apartment',lat:35.5555,lng:139.7402,g:'',kind:'home'};
@@ -462,60 +461,10 @@ function drawKey(){
 }
 map.on('zoomend',()=>{if(day==='plan')drawKey()});
 
-// photos: Google (key in config.js) first, then Wikipedia. Both load from their own sites, nothing is copied.
-const gkey=String(window.GKEY||'').trim();let gerr='';const gwait={};
-const sGet=(k,d)=>{try{return JSON.parse(sessionStorage.getItem(k))??d}catch(e){return d}};
-const sPut=(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const gcache=sGet('tt-gplace',{}),wcache=sGet('tt-wiki',{}),picC={},ckey=p=>p.ref||p.id;
-const WIKI={i0:'Ghibli Museum',i1:'TeamLab Planets',i3:'Shibuya Scramble Square',i4:'Shinjuku Gyoen',i6:'Kawasaki Daishi',i7:'Ikegami Honmon-ji',i8:'Tsukiji fish market',i9:'Toyosu Market',i13:'Omoide Yokochō',i18:'Akihabara',i19:'Nakano Broadway',i21:'Golden Gai',i22:'Tokyo Dome',i23:'Sensō-ji',i24:'Meiji Shrine',i25:'Meguro River',i26:'Chidorigafuchi',i27:'Ueno Park',i28:'Sumida Park',i29:'Kōtoku-in',i30:'Tsurugaoka Hachimangū',i31:'Hakone-Yumoto Station',i32:'Nikkō Tōshō-gū',i34:'ja:萩中公園',i45:'ja:穴守稲荷神社',i46:'ja:羽田神社',i54:'Sengaku-ji',i55:'ja:本所松坂町公園',i56:'East Gardens of the Imperial Palace',i57:'Japanese Sword Museum'};
-function gfind(p){
-  const k=ckey(p);if(gcache[k])return Promise.resolve(gcache[k]);
-  if(!gkey||gerr)return Promise.reject(new Error('off'));
-  if(gwait[k])return gwait[k];
-  return gwait[k]=fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':gkey,
-    'X-Goog-FieldMask':'places.displayName,places.rating,places.userRatingCount,places.formattedAddress,places.regularOpeningHours.weekdayDescriptions,places.photos,places.googleMapsUri,places.priceLevel,places.websiteUri'},
-    body:JSON.stringify({textQuery:p.g||p.name,languageCode:'en',maxResultCount:1,locationBias:{circle:{center:{latitude:p.lat,longitude:p.lng},radius:1500}}})})
-  .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('Google answered '+r.status));return j})
-  .then(j=>{const g=(j.places||[])[0]||{};
-    const v={name:g.displayName&&g.displayName.text,rating:g.rating,count:g.userRatingCount,addr:g.formattedAddress,
-      hours:g.regularOpeningHours&&g.regularOpeningHours.weekdayDescriptions,url:g.googleMapsUri,web:g.websiteUri,price:g.priceLevel,
-      photos:(g.photos||[]).slice(0,6).map(x=>({name:x.name,by:(x.authorAttributions||[]).map(a=>a.displayName).filter(Boolean).join(', ')}))};
-    gcache[k]=v;sPut('tt-gplace',gcache);return v})
-  .catch(e=>{gerr=e.message;throw e}).finally(()=>{delete gwait[k]});
-}
-function gphoto(ph,w){
-  const u='u'+w;if(ph[u])return Promise.resolve(ph[u]);
-  return fetch('https://places.googleapis.com/v1/'+ph.name+'/media?maxWidthPx='+w+'&skipHttpRedirect=true&key='+encodeURIComponent(gkey))
-    .then(r=>r.json()).then(j=>{if(!j.photoUri)throw new Error('no photo');ph[u]=j.photoUri;sPut('tt-gplace',gcache);return j.photoUri});
-}
-function wfind(p){
-  const k=ckey(p),t=WIKI[k];if(!t)return Promise.resolve(null);if(wcache[k])return Promise.resolve(wcache[k]);
-  const m=t.match(/^(ja):(.*)$/),lang=m?m[1]:'en',title=m?m[2]:t;
-  const base='https://'+lang+'.wikipedia.org/w/api.php?format=json&origin=*&action=query&redirects=1&titles='+encodeURIComponent(title);
-  return Promise.all([fetch(base+'&prop=pageimages|info&piprop=name&inprop=url').then(r=>r.json()),
-    fetch(base+'&generator=images&gimlimit=50&prop=imageinfo&iiprop=url&iiurlwidth=800').then(r=>r.json())])
-  .then(([a,b])=>{
-    const pg=Object.values((a.query||{}).pages||{})[0]||{};
-    if(!pg.fullurl||'missing' in pg)return wcache[k]={photos:[]};
-    const lead=pg.pageimage?('File:'+pg.pageimage).replace(/_/g,' '):'';
-    const bad=/\b(logo|map|flag|icon|emblem|seal|signature|diagram|location|route|chart|crest|mon)\b/i;
-    const files=Object.values((b.query||{}).pages||{}).filter(f=>f.imageinfo&&/\.jpe?g$/i.test(f.title)&&!bad.test(f.title.replace(/[_.\-]/g,' ')));
-    files.sort((x,y)=>(y.title===lead)-(x.title===lead));
-    const v={url:pg.fullurl,photos:files.slice(0,6).map(f=>({src:f.imageinfo[0].thumburl||f.imageinfo[0].url,link:f.imageinfo[0].descriptionurl}))};
-    wcache[k]=v;sPut('tt-wiki',wcache);return v});
-}
-async function pics(p){
-  const k=ckey(p);if(k in picC)return picC[k];
-  let r=null;
-  if(gkey&&!gerr){try{const c=await gfind(p);if(c.photos&&c.photos.length)r={g:c,list:c.photos.map(ph=>({ph,by:ph.by}))}}catch(e){}}
-  if(!r){const w=await wfind(p).catch(()=>null);if(w&&w.photos.length)r={w,list:w.photos}}
-  return picC[k]=r;
-}
-function picImg(it,w,cls){
-  const im=h('img',{alt:'',loading:'lazy',className:cls||''});
-  if(it.src){im.src=it.src;im.onerror=()=>im.remove();return im}
-  gphoto(it.ph,w).then(u=>{im.src=u;im.onerror=()=>im.remove()}).catch(()=>im.remove());return im;
-}
+// spot details and photos, saved in the page. Photos stay on their owners' sites and load from there.
+const INFO={"i0": {"h": "10 AM to 6 PM. Closed some days, see the museum calendar", "p": "¥1,000 adults, tickets booked ahead", "s": "Ghibli Museum", "ph": ["https://www.ghibli-museum.jp/en/img/ghibli-museum.png"]}, "i1": {"h": "8 AM to 10 PM, last entry 9 PM", "p": "¥3,800 adults, price varies by date", "s": "GO TOKYO and teamLab", "ph": ["https://www.gotokyo.org/en/spot/1825/images/main.webp", "https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/89JNH3JuCgHZcGbACeD2vU/width=1200,format=jpeg", "https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/tLcDSkmxcWEqSEsZVmotfA/width=1200,format=jpeg", "https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/C8XSqFJPgzRGrZ4x3Pmsy/width=1200,format=jpeg"]}, "i3": {"h": "10 AM to 10:30 PM, last entry 9:20 PM. The roof closes in bad weather", "p": "¥2,700 online before 3 PM, ¥3,400 after", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/1749/images/main.webp", "https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_001_gd10237.webp", "https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_002_gd10237.webp", "https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_005_gd10237.webp"]}, "i4": {"h": "Tue to Sun from 9 AM, closing time changes by season. Closed Mondays", "p": "¥500", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/75/images/main.webp"]}, "i6": {"h": "", "p": "Free to enter", "s": "Kawasaki Daishi", "ph": ["https://www.kawasakidaishi.com/english/img/top/pickup_Kyozo.jpg", "https://www.kawasakidaishi.com/english/img/top/pickup_Yakushi-Den.jpg", "https://www.kawasakidaishi.com/english/img/top/pickup_goma.jpg"]}, "i8": {"h": "Busiest 9 AM to 1 PM, most shops close by afternoon. Many shops closed Wed, Sun and holidays", "p": "Free to walk, most shops cash only", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/65/images/main.webp", "https://www.gotokyo.org/shared/images/spot/65/sub_01.webp", "https://www.gotokyo.org/shared/images/spot/65/sub_02a.webp", "https://www.gotokyo.org/shared/images/spot/65/sub_03a.webp"]}, "i9": {"h": "5 AM to 5 PM. Closed Wed, Sun and holidays. Tuna auction deck needs booking ahead", "p": "Free", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/1743/images/main.webp"]}, "i19": {"h": "10 AM to 8 PM, varies by shop", "p": "", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/72/images/main.webp"]}, "i23": {"h": "Grounds always open. Main hall 6 AM to 5 PM (opens 6:30 AM Oct to Mar)", "p": "Free", "s": "GO TOKYO and Senso-ji", "ph": ["https://www.gotokyo.org/en/spot/15/images/main.webp", "https://www.senso-ji.jp/images_en/main_img_smf01.jpg", "https://www.senso-ji.jp/images_en/visit_img01_l.jpg", "https://www.senso-ji.jp/images_en/visit_img04_l.jpg"]}, "i24": {"h": "Sunrise to sunset: Mar 5:40 AM to 5:20 PM, Apr 5:10 AM to 5:50 PM", "p": "Free", "s": "", "ph": []}, "i26": {"h": "Walkway open all day. Rowboats March to November", "p": "Free", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/45/images/main.webp"]}, "i27": {"h": "Park 5 AM to 11 PM. Museums mostly 9:30 AM to 5 PM, many closed Mon", "p": "Free, museums extra", "s": "GO TOKYO", "ph": ["https://www.gotokyo.org/en/spot/482/images/main.webp"]}, "i29": {"h": "Mar 8 AM to 5 PM, Apr 8 AM to 5:30 PM. Inside the Buddha until 4:30 PM", "p": "¥300, inside the Buddha ¥50 more", "s": "Kotoku-in", "ph": ["https://www.kotoku-in.jp/img/ogp.jpg"]}, "i54": {"h": "Grounds 7 AM to 4 PM. Museum 9 AM to 3:30 PM", "p": "Free, museum ¥500", "s": "japan-guide.com", "ph": ["https://www.japan-guide.com/g17/3000_01.jpg"]}};
+const ckey=p=>p.ref||p.id,infoOf=p=>INFO[ckey(p)]||null;
+function picImg(src,cls){const im=h('img',{alt:'',loading:'lazy',className:cls||''});im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=src;return im}
 
 // photo cards over spots when zoomed in
 const fanL=L.layerGroup().addTo(map);let fanT=0;
@@ -523,12 +472,9 @@ function drawFans(){clearTimeout(fanT);fanT=setTimeout(fans,150)}
 function fans(){
   fanL.clearLayers();if(map.getZoom()<16)return;
   const b=map.getBounds();
-  const pts=(day==='plan'?ideas():ofDay(day)).filter(p=>b.contains([p.lat,p.lng])).slice(0,12);
-  for(const p of pts){
-    const k=ckey(p);
-    if(!(k in picC)){pics(p).then(()=>drawFans()).catch(()=>{picC[k]=null});continue}
-    const r=picC[k];if(!r)continue;
-    const el=h('div',{className:'fan'});r.list.slice(0,3).forEach((it,i,a)=>el.append(picImg(it,240,'f'+(a.length===1?1:i))));
+  for(const p of (day==='plan'?ideas():ofDay(day)).filter(p=>b.contains([p.lat,p.lng]))){
+    const i=infoOf(p);if(!i||!i.ph.length)continue;
+    const el=h('div',{className:'fan'});i.ph.slice(0,3).forEach((src,n,a)=>el.append(picImg(src,'f'+(a.length===1?1:n))));
     L.marker([p.lat,p.lng],{icon:L.divIcon({className:'fanic',html:el,iconSize:[0,0]}),zIndexOffset:-100,keyboard:false,title:'Photos of '+p.name}).on('click',()=>openPlace(p)).addTo(fanL);
   }
 }
@@ -542,32 +488,20 @@ function place(o){psheet.hidden=!o;pshade.hidden=!o;if(!o)psheet.replaceChildren
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!psheet.hidden)place(false)});
 function openPlace(p){
   map.closePopup();
+  const i=infoOf(p)||{h:'',p:'',s:'',ph:[]};
   const body=h('div',{className:'sh-body'});
+  if(i.ph.length){body.append(h('div',{className:'strip'},...i.ph.map(src=>picImg(src))));if(i.s)body.append(h('p',{className:'fine',textContent:'Photos from '+i.s}))}
+  if(i.h)body.append(h('p',null,h('b',null,'Hours: '),i.h));
+  if(i.p)body.append(h('p',null,h('b',null,'Cost: '),i.p));
+  if(p.note)body.append(h('p',{textContent:p.note}));
+  const links=h('div',{className:'links'});
+  links.append(h('a',{href:gmap(p),target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
+  const t=safe(p.tix);if(t)links.append(h('a',{href:t,target:'_blank',rel:'noopener',textContent:'Tickets'}));
+  const bk=safe(p.link);if(bk)links.append(h('a',{href:bk,target:'_blank',rel:'noopener',textContent:'My booking'}));
+  body.append(links,h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:p.kind==='stop'?'Edit this stop':'Plan this spot',on:{click:()=>{place(false);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}})));
   psheet.replaceChildren(h('div',{className:'sh-top'},h('h2',{textContent:p.name}),h('button',{type:'button',className:'btn sh-close',textContent:'Close',on:{click:()=>place(false)}})),body);
   place(true);psheet.querySelector('.sh-close').focus();
-  body.append(h('p',{className:'fine',textContent:'Loading photos'}));
-  pics(p).catch(()=>null).then(r=>{
-    body.replaceChildren();
-    if(r){
-      body.append(h('div',{className:'strip'},...r.list.map(it=>{const im=picImg(it,800);return it.link?h('a',{href:it.link,target:'_blank',rel:'noopener'},im):im})));
-      const by=r.g?[...new Set(r.list.map(x=>x.by).filter(Boolean))].slice(0,3).join(', '):'';
-      body.append(h('p',{className:'fine',textContent:r.g?'Photos from Google'+(by?' by '+by:''):'Photos from Wikipedia'}));
-    }else body.append(h('p',{className:'fine',textContent:'No photos found for this spot.'}));
-    const c=r&&r.g;
-    if(c&&c.name&&c.name!==p.name)body.append(h('p',{className:'gname',textContent:'Google listing: '+c.name}));
-    const pr=c?({PRICE_LEVEL_INEXPENSIVE:'¥',PRICE_LEVEL_MODERATE:'¥¥',PRICE_LEVEL_EXPENSIVE:'¥¥¥',PRICE_LEVEL_VERY_EXPENSIVE:'¥¥¥¥'}[c.price]||''):'';
-    if(c&&c.rating)body.append(h('p',{className:'rate',textContent:c.rating.toFixed(1)+' ★  ('+(c.count||0).toLocaleString()+' reviews)'+(pr?'  ·  '+pr:'')}));
-    if(p.note)body.append(h('p',{textContent:p.note}));
-    if(c&&c.hours&&c.hours.length)body.append(h('details',null,h('summary',null,'Hours'),h('ul',{className:'hrs'},...c.hours.map(t=>h('li',{textContent:t})))));
-    const links=h('div',{className:'links'});
-    links.append(h('a',{href:(c&&safe(c.url))||gmap(p),target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
-    const w=c&&safe(c.web);if(w)links.append(h('a',{href:w,target:'_blank',rel:'noopener',textContent:'Website'}));
-    if(r&&r.w&&safe(r.w.url))links.append(h('a',{href:r.w.url,target:'_blank',rel:'noopener',textContent:'Wikipedia'}));
-    const bk=safe(p.link);if(bk)links.append(h('a',{href:bk,target:'_blank',rel:'noopener',textContent:'My booking'}));
-    body.append(links,h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:p.kind==='stop'?'Edit this stop':'Plan this spot',on:{click:()=>{place(false);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}})));
-  });
 }
-if(gkey)map.attributionControl.addAttribution('Photos &copy; Google');
 
 // storage
 function setStatus(t){$('status').textContent=t}
