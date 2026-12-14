@@ -77,23 +77,12 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:800;flex
  .qkey li{gap:5px;padding:1px 0}
  .leaflet-popup-content{min-width:0;width:min(250px,72vw)!important}
 }
-.fanic{background:none;border:0}
-.fan{position:relative;width:0;height:0;cursor:pointer}
-.fan img{position:absolute;left:-36px;bottom:20px;width:72px;height:54px;object-fit:cover;border:2px solid #fff;border-radius:7px;box-shadow:0 3px 10px rgb(0 0 0/.4);background:#ccc;transform-origin:50% 120%}
-.fan img.f0{transform:rotate(-14deg) translateX(-10px)}
-.fan img.f1{transform:translateY(-6px);z-index:2}
-.fan img.f2{transform:rotate(14deg) translateX(10px)}
-.sheet.place{width:min(460px,100%)}
-.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -18px 4px;padding:0 18px}
-.strip img{flex:none;width:min(300px,78vw);height:200px;object-fit:cover;border-radius:10px;scroll-snap-align:start;background:var(--line)}
-.sh-body .fine{font-size:12px;color:var(--soft);margin:4px 0 8px}
 .sh-body .rate{font-weight:700;margin:6px 0}
 .sh-body .gname{font-size:13px;color:var(--soft);margin:0 0 4px}
 .sh-body .err{color:#c92a2a;font-size:14px}
 .sh-body .hrs li{display:block;font-size:14px;padding:2px 0}
 .keyf input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .keyf label{display:block;font-size:13px;color:var(--soft);margin-top:8px}
-.pbtn{margin:0 0 6px}
 :focus-visible{background:var(--acc2)}
 .hits small{display:block;color:var(--soft);font-size:13px}
 .days{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0;scrollbar-width:thin}
@@ -292,7 +281,6 @@ const allPts=()=>[HOME,AIR,...ideas(),...stations];
 const onDays=id=>Object.values(stops).filter(s=>s.ref===id).sort((a,b)=>a.day.localeCompare(b.day));
 const ofDay=k=>Object.values(stops).filter(s=>s.day===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name));
 
-function photoBtn(p){return h('button',{type:'button',className:'btn q pbtn',textContent:'Photos and details',on:{click:()=>openPlace(p)}})}
 function linksFor(p){
   const links=h('div',{className:'links'},h('a',{href:gmap(p),target:'_blank',rel:'noopener',textContent:'Google Maps'}));
   const tix=safe(p.tix);if(tix)links.append(h('a',{href:tix,target:'_blank',rel:'noopener',textContent:'Tickets'}));
@@ -312,7 +300,7 @@ function popFor(p){
   }
   box.append(h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   if(p.kind==='stop'){
-    box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),linksFor(p),photoBtn(p));
+    box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
     const tm=h('input',{id:'f-time',type:'time',value:p.time||''}),te=h('input',{id:'f-end',type:'time',value:p.end||''}),hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
     box.append(h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
       h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,
@@ -323,7 +311,7 @@ function popFor(p){
   }
   if(p.note)box.append(h('p',{textContent:p.note}));
   if(p.lines)box.append(h('p',{textContent:p.lines}));
-  box.append(linksFor(p));if(p.kind==='idea')box.append(photoBtn(p));
+  box.append(...infoLines(p),linksFor(p));
   if(p.kind==='home')return box;
   const on=onDays(p.id);
   if(on.length)box.append(h('p',{textContent:'On '+on.map(s=>short(s.day)+(s.time?' '+fmtT(s.time):'')).join(', ')}));
@@ -415,7 +403,7 @@ function drawDay(fit){
   });
   if(fit)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{padding:[40,40],maxZoom:14});
 }
-function draw(fit){map.closePopup();drawTabs();day==='plan'?drawPlan(fit):drawDay(fit);drawKey();if(typeof drawFans==='function')drawFans()}
+function draw(fit){map.closePopup();drawTabs();day==='plan'?drawPlan(fit):drawDay(fit);drawKey()}
 
 // legend
 const chip=(cat,size,extra)=>{const c=CAT[cat]||CAT.other;const e=h('span',{className:'mk sm'});e.style.setProperty('--c',c.color);e.style.setProperty('--s',size+'px');e.innerHTML=glyph(c)+(extra||'');return e};
@@ -461,47 +449,10 @@ function drawKey(){
 }
 map.on('zoomend',()=>{if(day==='plan')drawKey()});
 
-// spot details and photos, saved in the page. Photos stay on their owners' sites and load from there.
-const INFO={"i0":{"h":"10 AM to 6 PM. Closed Tuesdays and some other days","p":"¥1,000 adults, tickets booked ahead","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/60/images/main.webp"]},"i1":{"h":"8 AM to 10 PM, last entry 9 PM","p":"¥3,800 adults, price varies by date","s":"GO TOKYO and teamLab","ph":["https://www.gotokyo.org/en/spot/1825/images/main.webp","https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/89JNH3JuCgHZcGbACeD2vU/width=1200,format=jpeg","https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/tLcDSkmxcWEqSEsZVmotfA/width=1200,format=jpeg","https://teamlab-site.imagewave.pictures/b5EBo9Uo-OK6SM09ZTkEZQ/C8XSqFJPgzRGrZ4x3Pmsy/width=1200,format=jpeg"]},"i3":{"h":"10 AM to 10:30 PM, last entry 9:20 PM. The roof closes in bad weather","p":"¥2,700 online before 3 PM, ¥3,400 after","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/1749/images/main.webp","https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_001_gd10237.webp","https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_002_gd10237.webp","https://www.gotokyo.org/shared/images/pages/spot/1749/images/sub_005_gd10237.webp"]},"i4":{"h":"Tue to Sun from 9 AM, closing time changes by season. Closed Mondays","p":"¥500","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/75/images/main.webp"]},"i6":{"h":"","p":"Free to enter","s":"Kawasaki Daishi","ph":["https://www.kawasakidaishi.com/english/img/top/pickup_Kyozo.jpg","https://www.kawasakidaishi.com/english/img/top/pickup_Yakushi-Den.jpg","https://www.kawasakidaishi.com/english/img/top/pickup_goma.jpg"]},"i8":{"h":"Busiest 9 AM to 1 PM, most shops close by afternoon. Many shops closed Wed, Sun and holidays","p":"Free to walk, most shops cash only","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/65/images/main.webp","https://www.gotokyo.org/shared/images/spot/65/sub_01.webp","https://www.gotokyo.org/shared/images/spot/65/sub_02a.webp","https://www.gotokyo.org/shared/images/spot/65/sub_03a.webp"]},"i9":{"h":"5 AM to 5 PM. Closed Wed, Sun and holidays. Tuna auction deck needs booking ahead","p":"Free","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/1743/images/main.webp"]},"i19":{"h":"10 AM to 8 PM, varies by shop","p":"","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/72/images/main.webp"]},"i23":{"h":"Grounds always open. Main hall 6 AM to 5 PM (opens 6:30 AM Oct to Mar)","p":"Free","s":"GO TOKYO and Senso-ji","ph":["https://www.gotokyo.org/en/spot/15/images/main.webp","https://www.senso-ji.jp/images_en/visit_img01_l.jpg","https://www.senso-ji.jp/images_en/visit_img04_l.jpg"]},"i24":{"h":"Sunrise to sunset: Mar 5:40 AM to 5:20 PM, Apr 5:10 AM to 5:50 PM","p":"Free","s":"","ph":[]},"i26":{"h":"Walkway open all day. Rowboats March to November","p":"Free","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/45/images/main.webp"]},"i27":{"h":"Park 5 AM to 11 PM. Museums mostly 9:30 AM to 5 PM, many closed Mon","p":"Free, museums extra","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/482/images/main.webp"]},"i29":{"h":"Mar 8 AM to 5 PM, Apr 8 AM to 5:30 PM. Inside the Buddha until 4:30 PM","p":"¥300, inside the Buddha ¥50 more","s":"Kotoku-in","ph":["https://www.kotoku-in.jp/img/ogp.jpg"]},"i54":{"h":"Grounds 7 AM to 4 PM. Museum 9 AM to 3:30 PM","p":"Free, museum ¥500","s":"japan-guide.com","ph":["https://www.japan-guide.com/g17/3000_01.jpg"]},"i13":{"h":"Most stalls open evenings until late","p":"Pay per dish","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/63/images/main.webp"]},"i18":{"h":"Varies by shop. Main street is car-free Sundays 1 PM to 6 PM (Apr to Sep)","p":"","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/55/images/main_pxfree.webp"]},"i21":{"h":"Most bars open around 8 PM","p":"Many bars charge a seat fee","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/62/images/main.webp"]},"i25":{"h":"Open all day","p":"Free","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/103/images/main.webp"]},"i28":{"h":"Open all day","p":"Free","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/506/images/main.webp","https://www.gotokyo.org/en/spot/ev188/images/ev188_gd10032_main_pxfree.webp"]},"i7":{"h":"Grounds open all day","p":"Free","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/spot/ev184/images/main_gd10025.webp"]},"i56":{"h":"9 AM to 5 PM until Apr 14, then 9 AM to 6 PM. Closed Mondays and Fridays","p":"Free","s":"Imperial Household Agency","ph":[]},"i57":{"h":"9:30 AM to 5 PM, last entry 4:30 PM. Closed Mondays","p":"¥1,000 adults, can vary by exhibition","s":"Japanese Sword Museum","ph":["https://www.touken.or.jp/Portals/0/images/museum/img_kv04_%E6%AD%A3%E9%9D%A2%E7%8E%84%E9%96%A2.jpg","https://www.touken.or.jp/Portals/0/images/museum/img_kv02.jpg","https://www.touken.or.jp/Portals/0/images/museum/img_kv03.jpg"]},"i22":{"h":"Depends on the game or event. Giants home games usually start around 6 PM","p":"Tickets vary by seat","s":"GO TOKYO","ph":["https://www.gotokyo.org/en/destinations/central-tokyo/tokyo-dome-and-around/images/main.webp"]},"i30":{"h":"Grounds 6 AM to 8 PM, every day","p":"Free. Treasure house ¥200","s":"GLT JAPAN","ph":["https://static.gltjp.com/glt/data/directory/11000/10079/20230526_154211_ef28aedc_w640.webp"]},"i32":{"h":"9 AM to 5 PM April to October, 9 AM to 4 PM November to March. Last entry 30 min before closing","p":"¥1,600 adults","s":"GLT JAPAN","ph":["https://static.gltjp.com/glt/data/directory/11000/10071/20230925_202111_56503d1d_w640.webp","https://static.gltjp.com/glt/data/directory/11000/10071/20230925_202115_57dcdcee_w640.webp","https://static.gltjp.com/glt/data/directory/11000/10071/20230925_202106_79859274_w640.webp"]}};
+// spot hours and costs, saved in the page
+const INFO={"i0":{"h":"10 AM to 6 PM. Closed Tuesdays and some other days","p":"¥1,000 adults, tickets booked ahead"},"i1":{"h":"8 AM to 10 PM, last entry 9 PM","p":"¥3,800 adults, price varies by date"},"i3":{"h":"10 AM to 10:30 PM, last entry 9:20 PM. The roof closes in bad weather","p":"¥2,700 online before 3 PM, ¥3,400 after"},"i4":{"h":"Tue to Sun from 9 AM, closing time changes by season. Closed Mondays","p":"¥500"},"i6":{"h":"","p":"Free to enter"},"i8":{"h":"Busiest 9 AM to 1 PM, most shops close by afternoon. Many shops closed Wed, Sun and holidays","p":"Free to walk, most shops cash only"},"i9":{"h":"5 AM to 5 PM. Closed Wed, Sun and holidays. Tuna auction deck needs booking ahead","p":"Free"},"i19":{"h":"10 AM to 8 PM, varies by shop","p":""},"i23":{"h":"Grounds always open. Main hall 6 AM to 5 PM (opens 6:30 AM Oct to Mar)","p":"Free"},"i24":{"h":"Sunrise to sunset: Mar 5:40 AM to 5:20 PM, Apr 5:10 AM to 5:50 PM","p":"Free"},"i26":{"h":"Walkway open all day. Rowboats March to November","p":"Free"},"i27":{"h":"Park 5 AM to 11 PM. Museums mostly 9:30 AM to 5 PM, many closed Mon","p":"Free, museums extra"},"i29":{"h":"Mar 8 AM to 5 PM, Apr 8 AM to 5:30 PM. Inside the Buddha until 4:30 PM","p":"¥300, inside the Buddha ¥50 more"},"i54":{"h":"Grounds 7 AM to 4 PM. Museum 9 AM to 3:30 PM","p":"Free, museum ¥500"},"i13":{"h":"Most stalls open evenings until late","p":"Pay per dish"},"i18":{"h":"Varies by shop. Main street is car-free Sundays 1 PM to 6 PM (Apr to Sep)","p":""},"i21":{"h":"Most bars open around 8 PM","p":"Many bars charge a seat fee"},"i25":{"h":"Open all day","p":"Free"},"i28":{"h":"Open all day","p":"Free"},"i7":{"h":"Grounds open all day","p":"Free"},"i56":{"h":"9 AM to 5 PM until Apr 14, then 9 AM to 6 PM. Closed Mondays and Fridays","p":"Free"},"i57":{"h":"9:30 AM to 5 PM, last entry 4:30 PM. Closed Mondays","p":"¥1,000 adults, can vary by exhibition"},"i22":{"h":"Depends on the game or event. Giants home games usually start around 6 PM","p":"Tickets vary by seat"},"i30":{"h":"Grounds 6 AM to 8 PM, every day","p":"Free. Treasure house ¥200"},"i32":{"h":"9 AM to 5 PM April to October, 9 AM to 4 PM November to March. Last entry 30 min before closing","p":"¥1,600 adults"},"i45":{"h":"Grounds open all day","p":"Free"},"i52":{"h":"Open 24 hours. May close in bad weather","p":"Free"},"i55":{"h":"Daytime","p":"Free"}};
 const ckey=p=>p.ref||p.id,infoOf=p=>INFO[ckey(p)]||null;
-function picImg(src,cls){const im=h('img',{alt:'',loading:'lazy',className:cls||''});im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=src;return im}
-
-// photo cards over spots when zoomed in
-const fanL=L.layerGroup().addTo(map);let fanT=0;
-function drawFans(){clearTimeout(fanT);fanT=setTimeout(fans,150)}
-function fans(){
-  fanL.clearLayers();if(map.getZoom()<16)return;
-  const b=map.getBounds();
-  for(const p of (day==='plan'?ideas():ofDay(day)).filter(p=>b.contains([p.lat,p.lng]))){
-    const i=infoOf(p);if(!i||!i.ph.length)continue;
-    const el=h('div',{className:'fan'});i.ph.slice(0,3).forEach((src,n,a)=>el.append(picImg(src,'f'+(a.length===1?1:n))));
-    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'fanic',html:el,iconSize:[0,0]}),zIndexOffset:-100,keyboard:false,title:'Photos of '+p.name}).on('click',()=>openPlace(p)).addTo(fanL);
-  }
-}
-map.on('moveend',drawFans);
-
-// photos and details sheet
-const pshade=h('div',{className:'shade',hidden:true,on:{click:()=>place(false)}});
-const psheet=h('div',{className:'sheet place',hidden:true,role:'dialog','aria-label':'Photos and details'});
-document.body.append(pshade,psheet);
-function place(o){psheet.hidden=!o;pshade.hidden=!o;if(!o)psheet.replaceChildren()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!psheet.hidden)place(false)});
-function openPlace(p){
-  map.closePopup();
-  const i=infoOf(p)||{h:'',p:'',s:'',ph:[]};
-  const body=h('div',{className:'sh-body'});
-  if(i.ph.length){body.append(h('div',{className:'strip'},...i.ph.map(src=>picImg(src))));if(i.s)body.append(h('p',{className:'fine',textContent:'Photos from '+i.s}))}
-  if(i.h)body.append(h('p',null,h('b',null,'Hours: '),i.h));
-  if(i.p)body.append(h('p',null,h('b',null,'Cost: '),i.p));
-  if(p.note)body.append(h('p',{textContent:p.note}));
-  const links=h('div',{className:'links'});
-  links.append(h('a',{href:gmap(p),target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
-  const t=safe(p.tix);if(t)links.append(h('a',{href:t,target:'_blank',rel:'noopener',textContent:'Tickets'}));
-  const bk=safe(p.link);if(bk)links.append(h('a',{href:bk,target:'_blank',rel:'noopener',textContent:'My booking'}));
-  body.append(links,h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:p.kind==='stop'?'Edit this stop':'Plan this spot',on:{click:()=>{place(false);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}})));
-  psheet.replaceChildren(h('div',{className:'sh-top'},h('h2',{textContent:p.name}),h('button',{type:'button',className:'btn sh-close',textContent:'Close',on:{click:()=>place(false)}})),body);
-  place(true);psheet.querySelector('.sh-close').focus();
-}
+function infoLines(p){const i=infoOf(p);if(!i)return[];const o=[];if(i.h)o.push(h('p',null,h('b',null,'Hours: '),i.h));if(i.p)o.push(h('p',null,h('b',null,'Cost: '),i.p));return o}
 
 // storage
 function setStatus(t){$('status').textContent=t}
