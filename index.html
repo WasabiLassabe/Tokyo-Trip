@@ -140,6 +140,7 @@ body.rail .legend,body.rail .qkey{display:none}
 .rgrp button::before{content:'\25B8 ';display:inline-block;width:1.1em}
 .rgrp button[aria-expanded=true]::before{content:'\25BE '}
 .rgrp{list-style:none}
+.sortrow{list-style:none;margin:0 0 4px}.sortrow select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .hist{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .btn.q[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .hist .btn{min-height:36px;padding:6px 12px}
@@ -415,6 +416,8 @@ function drawTabs(){
     ...DAYS.map(x=>h('button',{type:'button','aria-pressed':String(x.k===day),on:{click:go(x.k)}},
       h('span',{textContent:fmt(x.d,{weekday:'short'})}),h('b',{textContent:fmt(x.d,{month:'short',day:'numeric'})}),h('i',{textContent:cnt[x.k]?cnt[x.k]+(cnt[x.k]>1?' stops':' stop'):' '}))));
 }
+let listSort=load('tt-sort','type');
+const LIST_ORDER=['Food and drink','Emergency','Fun and shopping','Museums and culture','Parks and nature','Everyday','Getting around'];
 function drawPlan(fit){
   map.addLayer(ideaL);map.addLayer(airL);dayL.clearLayers();nearL.clearLayers();ideaL.clearLayers();showStations();
   $('dayTitle').textContent='Plan';
@@ -424,11 +427,25 @@ function drawPlan(fit){
   }
   const ol=$('list');ol.replaceChildren(h('li',{className:'empty',textContent:'Tap a spot to add it to a day. Tap anywhere on the map to save a new spot.'}));
   const ico=(cat,used)=>{const c=CAT[cat]||CAT.other;const e=h('span',{className:'mk sm'+(used?' on':'')});e.style.setProperty('--c',c.color);e.style.setProperty('--s','30px');e.innerHTML=glyph(c)+(used?'<u></u>':'');return e};
-  for(const p of ideas().sort((a,b)=>a.name.localeCompare(b.name))){
-    const on=onDays(p.id);
-    ol.append(h('li',{className:'stop'},ico(p.cat,on.length>0),h('div',null,
-      h('button',{className:'name',type:'button',textContent:p.name,on:{click:()=>{map.setView([p.lat,p.lng],Math.max(map.getZoom(),14));openAt(p)}}}),
-      h('div',{className:'t',textContent:on.length?'On '+on.map(s=>short(s.day)).join(', '):(CAT[p.cat]||CAT.other).label}))));
+  // sort picker: changes the order inside each group, never the group order
+  const ss=h('select',{id:'f-sort','aria-label':'Sort spots'},...[['type','Sort by type'],['near','Closest to home'],['far','Furthest from home'],['az','A to Z']].map(([v,t])=>h('option',{value:v,textContent:t,selected:v===listSort})));
+  ss.addEventListener('change',()=>{listSort=ss.value;keep('tt-sort',listSort);drawPlan(false)});
+  ol.append(h('li',{className:'sortrow'},ss));
+  const dist=p=>km(HOME,p),ci=Object.keys(CAT);
+  const cmp={type:(a,b)=>ci.indexOf(a.cat)-ci.indexOf(b.cat)||a.name.localeCompare(b.name),near:(a,b)=>dist(a)-dist(b),far:(a,b)=>dist(b)-dist(a),az:(a,b)=>a.name.localeCompare(b.name)}[listSort]||((a,b)=>0);
+  const by={};for(const p of ideas()){const g=(CAT[p.cat]||CAT.other).group;(by[g]=by[g]||[]).push(p)}
+  const order=[...LIST_ORDER,...Object.keys(by).filter(g=>!LIST_ORDER.includes(g))];
+  for(const g of order){if(!by[g])continue;
+    const key='list-'+g,open=!fold[key];
+    ol.append(h('li',{className:'rgrp'},h('button',{type:'button','aria-expanded':String(open),on:{click:()=>{fold[key]=open;keep('tt-fold',fold);drawPlan(false)}}},g+' ('+by[g].length+')')));
+    if(!open)continue;
+    for(const p of by[g].sort(cmp)){
+      const on=onDays(p.id),km1=dist(p);
+      const sub=on.length?'On '+on.map(s=>short(s.day)).join(', '):(CAT[p.cat]||CAT.other).label;
+      ol.append(h('li',{className:'stop'},ico(p.cat,on.length>0),h('div',null,
+        h('button',{className:'name',type:'button',textContent:p.name,on:{click:()=>{map.setView([p.lat,p.lng],Math.max(map.getZoom(),14));openAt(p)}}}),
+        h('div',{className:'t',textContent:sub+(listSort==='near'||listSort==='far'?' · '+(km1<10?km1.toFixed(1):Math.round(km1))+' km':'')}))));
+    }
   }
   if(fit)map.setView([35.64,139.74],11);
 }
