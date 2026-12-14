@@ -77,6 +77,23 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:800;flex
  .qkey li{gap:5px;padding:1px 0}
  .leaflet-popup-content{min-width:0;width:min(250px,72vw)!important}
 }
+.fanic{background:none;border:0}
+.fan{position:relative;width:0;height:0;cursor:pointer}
+.fan img{position:absolute;left:-36px;bottom:20px;width:72px;height:54px;object-fit:cover;border:2px solid #fff;border-radius:7px;box-shadow:0 3px 10px rgb(0 0 0/.4);background:#ccc;transform-origin:50% 120%}
+.fan img.f0{transform:rotate(-14deg) translateX(-10px)}
+.fan img.f1{transform:translateY(-6px);z-index:2}
+.fan img.f2{transform:rotate(14deg) translateX(10px)}
+.sheet.place{width:min(460px,100%)}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -18px 4px;padding:0 18px}
+.strip img{flex:none;width:min(300px,78vw);height:200px;object-fit:cover;border-radius:10px;scroll-snap-align:start;background:var(--line)}
+.sh-body .fine{font-size:12px;color:var(--soft);margin:4px 0 8px}
+.sh-body .rate{font-weight:700;margin:6px 0}
+.sh-body .gname{font-size:13px;color:var(--soft);margin:0 0 4px}
+.sh-body .err{color:#c92a2a;font-size:14px}
+.sh-body .hrs li{display:block;font-size:14px;padding:2px 0}
+.keyf input{width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.keyf label{display:block;font-size:13px;color:var(--soft);margin-top:8px}
+.pbtn{margin:0 0 6px}
 :focus-visible{background:var(--acc2)}
 .hits small{display:block;color:var(--soft);font-size:13px}
 .days{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0;scrollbar-width:thin}
@@ -275,6 +292,7 @@ const allPts=()=>[HOME,AIR,...ideas(),...stations];
 const onDays=id=>Object.values(stops).filter(s=>s.ref===id).sort((a,b)=>a.day.localeCompare(b.day));
 const ofDay=k=>Object.values(stops).filter(s=>s.day===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name));
 
+function photoBtn(p){return h('button',{type:'button',className:'btn q pbtn',textContent:'Photos and details',on:{click:()=>openPlace(p)}})}
 function linksFor(p){
   const links=h('div',{className:'links'},h('a',{href:gmap(p),target:'_blank',rel:'noopener',textContent:'Google Maps'}));
   const tix=safe(p.tix);if(tix)links.append(h('a',{href:tix,target:'_blank',rel:'noopener',textContent:'Tickets'}));
@@ -294,7 +312,7 @@ function popFor(p){
   }
   box.append(h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   if(p.kind==='stop'){
-    box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),linksFor(p));
+    box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),linksFor(p),photoBtn(p));
     const tm=h('input',{id:'f-time',type:'time',value:p.time||''}),te=h('input',{id:'f-end',type:'time',value:p.end||''}),hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
     box.append(h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
       h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,
@@ -305,7 +323,7 @@ function popFor(p){
   }
   if(p.note)box.append(h('p',{textContent:p.note}));
   if(p.lines)box.append(h('p',{textContent:p.lines}));
-  box.append(linksFor(p));
+  box.append(linksFor(p));if(p.kind==='idea')box.append(photoBtn(p));
   if(p.kind==='home')return box;
   const on=onDays(p.id);
   if(on.length)box.append(h('p',{textContent:'On '+on.map(s=>short(s.day)+(s.time?' '+fmtT(s.time):'')).join(', ')}));
@@ -397,7 +415,7 @@ function drawDay(fit){
   });
   if(fit)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{padding:[40,40],maxZoom:14});
 }
-function draw(fit){map.closePopup();drawTabs();day==='plan'?drawPlan(fit):drawDay(fit);drawKey()}
+function draw(fit){map.closePopup();drawTabs();day==='plan'?drawPlan(fit):drawDay(fit);drawKey();if(typeof drawFans==='function')drawFans()}
 
 // legend
 const chip=(cat,size,extra)=>{const c=CAT[cat]||CAT.other;const e=h('span',{className:'mk sm'});e.style.setProperty('--c',c.color);e.style.setProperty('--s',size+'px');e.innerHTML=glyph(c)+(extra||'');return e};
@@ -442,6 +460,95 @@ function drawKey(){
     h('ul',null,...order.filter(c=>cats.has(c)).map(c=>h('li',null,chip(c,20),CAT[c].label))));
 }
 map.on('zoomend',()=>{if(day==='plan')drawKey()});
+
+// google photos and details (key stays in this browser only)
+let gkey=load('tt-gkey',''),gcache=load('tt-gplace',{}),gerr='';const gwait={};
+const MONTH=30*864e5,ckey=p=>p.ref||p.id;
+const hasG=p=>p&&(p.kind==='idea'||p.kind==='stop');
+function gcached(p){const c=gcache[ckey(p)];return c&&Date.now()-c.t<MONTH?c:null}
+function gfind(p){
+  const k=ckey(p),c=gcached(p);if(c)return Promise.resolve(c);
+  if(!gkey)return Promise.reject(new Error('nokey'));
+  if(gwait[k])return gwait[k];
+  return gwait[k]=fetch('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':gkey,
+    'X-Goog-FieldMask':'places.displayName,places.rating,places.userRatingCount,places.formattedAddress,places.regularOpeningHours.weekdayDescriptions,places.photos,places.googleMapsUri,places.priceLevel,places.editorialSummary,places.websiteUri'},
+    body:JSON.stringify({textQuery:p.g||p.name,languageCode:'en',maxResultCount:1,locationBias:{circle:{center:{latitude:p.lat,longitude:p.lng},radius:1500}}})})
+  .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('Google answered '+r.status));return j})
+  .then(j=>{const g=(j.places||[])[0]||{};
+    const v={t:Date.now(),name:g.displayName&&g.displayName.text,rating:g.rating,count:g.userRatingCount,addr:g.formattedAddress,
+      hours:g.regularOpeningHours&&g.regularOpeningHours.weekdayDescriptions,url:g.googleMapsUri,web:g.websiteUri,price:g.priceLevel,sum:g.editorialSummary&&g.editorialSummary.text,
+      photos:(g.photos||[]).slice(0,6).map(x=>({name:x.name,by:(x.authorAttributions||[]).map(a=>a.displayName).filter(Boolean).join(', ')}))};
+    gcache[k]=v;keep('tt-gplace',gcache);gerr='';return v})
+  .catch(e=>{gerr=e.message;throw e}).finally(()=>{delete gwait[k]});
+}
+function gphoto(ph,w){
+  const u='u'+w;if(ph[u])return Promise.resolve(ph[u]);
+  return fetch('https://places.googleapis.com/v1/'+ph.name+'/media?maxWidthPx='+w+'&skipHttpRedirect=true&key='+encodeURIComponent(gkey))
+    .then(r=>r.json()).then(j=>{if(!j.photoUri)throw new Error('no photo');ph[u]=j.photoUri;keep('tt-gplace',gcache);return j.photoUri});
+}
+function gimg(ph,w,cls){const im=h('img',{alt:'',loading:'lazy',className:cls||''});
+  gphoto(ph,w).then(u=>{im.src=u;im.onerror=()=>{if(ph['u'+w]){delete ph['u'+w];gphoto(ph,w).then(v=>{im.onerror=null;im.src=v}).catch(()=>{})}}}).catch(()=>im.remove());return im}
+
+// photo cards over spots when zoomed in
+const fanL=L.layerGroup().addTo(map);let fanT=0;
+function drawFans(){clearTimeout(fanT);fanT=setTimeout(fans,150)}
+function fans(){
+  fanL.clearLayers();if(!gkey||gerr||map.getZoom()<16)return;
+  const b=map.getBounds();
+  const pts=(day==='plan'?ideas():ofDay(day)).filter(p=>b.contains([p.lat,p.lng])).slice(0,12);
+  for(const p of pts){
+    const c=gcached(p);
+    if(!c){gfind(p).then(()=>drawFans()).catch(()=>{});continue}
+    if(!c.photos||!c.photos.length)continue;
+    const el=h('div',{className:'fan'});c.photos.slice(0,3).forEach((ph,i,a)=>{const im=gimg(ph,240,'f'+(a.length===1?1:i));el.append(im)});
+    L.marker([p.lat,p.lng],{icon:L.divIcon({className:'fanic',html:el,iconSize:[0,0]}),zIndexOffset:-100,keyboard:false,title:'Photos of '+p.name}).on('click',()=>openPlace(p)).addTo(fanL);
+  }
+}
+map.on('moveend',drawFans);
+
+// photos and details sheet
+const pshade=h('div',{className:'shade',hidden:true,on:{click:()=>place(false)}});
+const psheet=h('div',{className:'sheet place',hidden:true,role:'dialog','aria-label':'Photos and details'});
+document.body.append(pshade,psheet);
+function place(o){psheet.hidden=!o;pshade.hidden=!o;if(!o)psheet.replaceChildren()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!psheet.hidden)place(false)});
+function keyForm(p,msg){
+  const inp=h('input',{id:'f-gkey',type:'text',autocomplete:'off',spellcheck:false,value:gkey||''});
+  return h('div',{className:'keyf'},msg?h('p',{className:'err',textContent:msg}):null,
+    h('label',{htmlFor:'f-gkey',textContent:'Your Google Maps key'}),inp,
+    h('p',{className:'fine',textContent:'Saved only in this browser on this device. It is never put on the public page.'}),
+    h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Save key',on:{click:()=>{gkey=inp.value.trim();keep('tt-gkey',gkey);gerr='';gcache={};keep('tt-gplace',gcache);credit();drawFans();openPlace(p)}}}),
+      gkey?h('button',{className:'btn q',type:'button',textContent:'Remove key',on:{click:()=>{gkey='';keep('tt-gkey','');credit();drawFans();openPlace(p)}}}):null));
+}
+function openPlace(p){
+  map.closePopup();
+  const body=h('div',{className:'sh-body'});
+  psheet.replaceChildren(h('div',{className:'sh-top'},h('h2',{textContent:p.name}),h('button',{type:'button',className:'btn sh-close',textContent:'Close',on:{click:()=>place(false)}})),body);
+  place(true);psheet.querySelector('.sh-close').focus();
+  if(!gkey){body.append(h('p',{textContent:'Add your Google Maps key to see photos, ratings and hours.'}),keyForm(p));return}
+  body.append(h('p',{className:'fine',textContent:'Loading from Google'}));
+  gfind(p).then(c=>{
+    body.replaceChildren();
+    if(c.photos&&c.photos.length){
+      body.append(h('div',{className:'strip'},...c.photos.map(ph=>gimg(ph,800))));
+      const by=[...new Set(c.photos.map(x=>x.by).filter(Boolean))].slice(0,3).join(', ');
+      body.append(h('p',{className:'fine',textContent:'Photos from Google'+(by?' by '+by:'')}));
+    }else body.append(h('p',{className:'fine',textContent:'Google has no photos for this spot.'}));
+    if(c.name&&c.name!==p.name)body.append(h('p',{className:'gname',textContent:'Google listing: '+c.name}));
+    const pr={PRICE_LEVEL_INEXPENSIVE:'¥',PRICE_LEVEL_MODERATE:'¥¥',PRICE_LEVEL_EXPENSIVE:'¥¥¥',PRICE_LEVEL_VERY_EXPENSIVE:'¥¥¥¥'}[c.price]||'';
+    if(c.rating)body.append(h('p',{className:'rate',textContent:c.rating.toFixed(1)+' ★  ('+(c.count||0).toLocaleString()+' reviews)'+(pr?'  ·  '+pr:'')}));
+    if(c.sum)body.append(h('p',{textContent:c.sum}));
+    if(p.note)body.append(h('p',{className:'fine',textContent:p.note}));
+    if(c.hours&&c.hours.length)body.append(h('details',null,h('summary',null,'Hours'),h('ul',{className:'hrs'},...c.hours.map(t=>h('li',{textContent:t})))));
+    const links=h('div',{className:'links'});
+    const gu=safe(c.url)||gmap(p);links.append(h('a',{href:gu,target:'_blank',rel:'noopener',textContent:'Open in Google Maps'}));
+    const w=safe(c.web);if(w)links.append(h('a',{href:w,target:'_blank',rel:'noopener',textContent:'Website'}));
+    const bk=safe(p.link);if(bk)links.append(h('a',{href:bk,target:'_blank',rel:'noopener',textContent:'My booking'}));
+    body.append(links,h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:p.kind==='stop'?'Edit this stop':'Plan this spot',on:{click:()=>{place(false);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}})));
+  }).catch(e=>{body.replaceChildren(h('p',{textContent:'Google did not send the details.'}),keyForm(p,e.message==='nokey'?'':e.message))});
+}
+function credit(){map.attributionControl.removeAttribution('Photos &copy; Google');if(gkey)map.attributionControl.addAttribution('Photos &copy; Google')}
+credit();
 
 // storage
 function setStatus(t){$('status').textContent=t}
