@@ -180,15 +180,15 @@ function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*
 function leg(a,b){const d=km(a,b)*1.3;let m,how;if(d<1.5){m=d/4.8*60;how='on foot'}else if(d<40){m=10+d/28*60;how='by train'}else{m=20+d/65*60;how='by train'}m=Math.max(5,Math.round(m/5)*5);const t=m>=60?Math.floor(m/60)+' h '+(m%60?m%60+' min':''):m+' min';return'About '+t.trim()+' '+how}
 
 // map
-const map=L.map('map',{preferCanvas:true,zoomControl:true,minZoom:6,maxZoom:20}).setView([35.64,139.74],11);
-const street=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,detectRetina:true,attribution:'Map &copy; Esri, HERE, Garmin, OpenStreetMap contributors'}).addTo(map);
-const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,detectRetina:true,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,detectRetina:true})]);
+const map=L.map('map',{preferCanvas:true,zoomControl:true,minZoom:6,maxZoom:19}).setView([35.64,139.74],11);
+const street=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:18,detectRetina:true,attribution:'Map &copy; Esri, HERE, Garmin, OpenStreetMap contributors'}).addTo(map);
+const sat=L.layerGroup([L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:17,detectRetina:true,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'}),L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:17,detectRetina:true})]);
 L.control.layers({'Map':street,'Satellite':sat},null,{position:'topright',collapsed:false}).addTo(map);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const col=v=>{const t=document.createElement('i');t.style.color=css(v);document.body.append(t);const c=getComputedStyle(t).color;t.remove();return c};
 const stL=L.layerGroup(),ideaL=L.layerGroup(),dayL=L.layerGroup().addTo(map),homeL=L.layerGroup().addTo(map),airL=L.layerGroup(),nearL=L.layerGroup().addTo(map);
 
-stations=ST.map(([name,lat,lng,lines],i)=>({id:'st'+i,name,lat,lng,lines,g:name+' Station',kind:'station'}));
+stations=ST.map(([name,lat,lng,lines],i)=>({id:'st'+i,name,lat,lng,lines:lines?'Train lines: '+lines:'',g:name+' Station Tokyo',kind:'station'}));
 function nearest(p){let b=null,bd=1e9;for(const s of stations){const d=km(p,s);if(d<bd){bd=d;b=s}}return b}
 
 const ideas=()=>[...IDEAS.filter(i=>!hidden.includes(i.id)),...Object.values(custom)].map(p=>types[p.id]?{...p,cat:types[p.id]}:p);
@@ -216,7 +216,7 @@ function popFor(p){
     setTimeout(()=>nm.focus(),50);
     return box;
   }
-  box.append(h('h3',{textContent:p.name}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
+  box.append(h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+(p.time?' at '+p.time:'')}),linksFor(p));
     const tm=h('input',{id:'f-time',type:'time',value:p.time||''}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
@@ -248,15 +248,15 @@ function popFor(p){
 }
 function openAt(p){L.popup({maxWidth:300}).setLatLng([p.lat,p.lng]).setContent(popFor(p)).openOn(map)}
 
-L.marker([HOME.lat,HOME.lng],{icon:mk('home',{size:36}),zIndexOffset:900}).bindTooltip('Home',{permanent:true,direction:'bottom',offset:[0,14],className:'stlabel'}).on('click',()=>openAt(HOME)).addTo(homeL);
-L.marker([AIR.lat,AIR.lng],{icon:mk('airport',{size:34}),zIndexOffset:800}).bindTooltip('Haneda',{permanent:true,direction:'bottom',offset:[0,14],className:'stlabel'}).on('click',()=>openAt(AIR)).addTo(airL);
+L.marker([HOME.lat,HOME.lng],{icon:mk('home',{size:36}),zIndexOffset:900}).bindTooltip('Home',{permanent:true,interactive:true,direction:'bottom',offset:[0,14],className:'stlabel'}).on('click',()=>openAt(HOME)).addTo(homeL);
+L.marker([AIR.lat,AIR.lng],{icon:mk('airport',{size:34}),zIndexOffset:800}).bindTooltip('Haneda',{permanent:true,interactive:true,direction:'bottom',offset:[0,14],className:'stlabel'}).on('click',()=>openAt(AIR)).addTo(airL);
 let shutAt=0;map.on('popupclose',()=>{shutAt=Date.now()});
 map.on('click',e=>{if(Date.now()-shutAt<400||day!=='plan')return;openAt({kind:'new',lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)})});
 map.on('moveend',showStations);
 function showStations(){
   if(!(day==='plan'&&map.getZoom()>=14)){map.removeLayer(stL);return}
   const b=map.getBounds().pad(0.3);stL.clearLayers();
-  for(const s of stations)if(b.contains([s.lat,s.lng]))L.marker([s.lat,s.lng],{icon:mk('station',{size:24,cls:'st'})}).bindTooltip(s.name,{direction:'top',offset:[0,-10]}).on('click',()=>openAt(s)).addTo(stL);
+  for(const s of stations)if(b.contains([s.lat,s.lng]))L.marker([s.lat,s.lng],{icon:mk('station',{size:24,cls:'st'})}).bindTooltip(s.name+' Station',{direction:'top',offset:[0,-10]}).on('click',()=>openAt(s)).addTo(stL);
   map.addLayer(stL)}
 
 // tabs
@@ -293,7 +293,7 @@ function drawDay(fit){
   const pts=[HOME,...list];
   const seen=new Set();
   for(const p of pts){if(p.ref&&p.ref.startsWith('st'))continue;const s=nearest(p);if(!s||seen.has(s.id)||km(p,s)>3)continue;seen.add(s.id);
-    L.marker([s.lat,s.lng],{icon:mk('station',{size:26,cls:'st'})}).bindTooltip(s.name,{permanent:true,direction:'right',offset:[12,0],className:'stlabel'}).on('click',()=>openAt(s)).addTo(nearL)}
+    L.marker([s.lat,s.lng],{icon:mk('station',{size:26,cls:'st'})}).bindTooltip(s.name+' Station',{permanent:true,interactive:true,direction:'right',offset:[12,0],className:'stlabel'}).on('click',()=>openAt(s)).addTo(nearL)}
   if(list.length)L.polyline(pts.map(p=>[p.lat,p.lng]),{color:css('--acc')||'#e3437a',weight:3,dashArray:'6 8',interactive:false}).addTo(dayL);
   list.forEach((s,i)=>L.marker([s.lat,s.lng],{icon:mk(catOf(s),{num:i+1,size:34}),zIndexOffset:1000}).on('click',()=>openAt(s)).addTo(dayL));
   const ol=$('list');ol.replaceChildren();
