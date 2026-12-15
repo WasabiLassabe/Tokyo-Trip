@@ -15,6 +15,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system
 header{padding:12px max(16px,env(safe-area-inset-left,0px)) 0;border-bottom:1px solid var(--line)}
 .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:800;flex:1 1 auto}
+.fx{position:relative;flex:none}
+.fx>button{font:inherit;font-weight:700;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
+.fxbox{position:absolute;z-index:1100;right:0;top:100%;margin-top:4px;width:min(280px,calc(100vw - 32px));padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgb(0 0 0/.18);display:grid;gap:8px}
+.fxbox[hidden]{display:none}
+.fxbox label{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;font-weight:600}
+.fxbox input{width:100%;font:inherit;font-size:18px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.fxbox .rate{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.fxbox .rate input{width:80px;font-size:14px;padding:4px 6px}
 .find{position:relative;flex:1 1 260px;max-width:420px}
 .find input{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .hits{position:absolute;z-index:1000;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;max-height:320px;overflow:auto;box-shadow:0 8px 24px rgb(0 0 0/.15)}
@@ -158,6 +166,12 @@ button.fav{flex:none;margin-left:auto;font-size:22px;line-height:1;min-width:44p
 <header>
 <div class="top">
 <h1>Tokyo trip</h1>
+<div class="fx"><button type="button" id="fxBtn" aria-expanded="false" aria-controls="fxBox">$ ⇄ ¥</button>
+<div class="fxbox" id="fxBox" hidden>
+<label>USD <input id="fxUsd" type="text" inputmode="decimal" placeholder="0" aria-label="US dollars"></label>
+<label>Yen <input id="fxYen" type="text" inputmode="decimal" placeholder="0" aria-label="Japanese yen"></label>
+<div class="rate">$1 = <input id="fxRate" type="text" inputmode="decimal" aria-label="Yen per dollar"> yen <span id="fxNote"></span></div>
+</div></div>
 <div class="find"><input id="q" type="search" placeholder="Find a place or station" autocomplete="off" aria-label="Find a place or station"><ul class="hits" id="hits"></ul></div>
 </div>
 <nav class="days" id="days" aria-label="Trip days"></nav>
@@ -818,6 +832,23 @@ q.addEventListener('input',()=>{
     map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));openAt(p)}}},p.name,h('small',{textContent:p.kind==='station'?p.lines:p.kind==='stop'?'On this day':p.note||''})))));
 });
 q.addEventListener('keydown',e=>{if(e.key==='Escape'){hits.replaceChildren();q.blur()}});
+}
+</script>
+<script>
+{
+const DEF=161.8,DEF_NOTE='(rate on Dec 15, 2026)';
+const $=id=>document.getElementById(id),btn=$('fxBtn'),box=$('fxBox'),usd=$('fxUsd'),yen=$('fxYen'),rt=$('fxRate'),note=$('fxNote');
+const num=v=>parseFloat(String(v).replace(/[^0-9.]/g,''));
+let rate=num(localStorage.getItem('tt-rate'))||DEF;
+rt.value=rate;note.textContent=rate===DEF?DEF_NOTE:'(your rate)';
+const fmt=(n,d)=>isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d}):'';
+usd.oninput=()=>{const n=num(usd.value);yen.value=usd.value.trim()?fmt(n*rate,0):''};
+yen.oninput=()=>{const n=num(yen.value);usd.value=yen.value.trim()?fmt(n/rate,2):''};
+rt.oninput=()=>{const n=num(rt.value);if(n>0){rate=n;localStorage.setItem('tt-rate',n);note.textContent=n===DEF?DEF_NOTE:'(your rate)';usd.oninput()}};
+const open=o=>{box.hidden=!o;btn.setAttribute('aria-expanded',o);if(o)usd.focus()};
+btn.onclick=e=>{e.stopPropagation();open(box.hidden)};
+document.addEventListener('pointerdown',e=>{if(!box.hidden&&!e.target.closest('.fx'))open(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden){open(false);btn.focus()}});
 }
 </script>
 </body>
