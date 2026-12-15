@@ -183,7 +183,7 @@ button.fav{flex:none;margin-left:auto;font-size:22px;line-height:1;min-width:44p
 <p class="status" id="status"></p>
 <div class="hist" id="hist"></div>
 <ol id="list"></ol>
-<p class="credit">Travel times are rough estimates from distance. Tap Route for the real train route. Your plan is saved in this browser on this device.</p>
+<p class="credit">Travel times are rough estimates from distance. Tap Route for the real train route. <span id="syncNote">Your plan is saved in this browser on this device.</span></p>
 </aside>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -388,7 +388,11 @@ const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
 const short=k=>{const x=DAYS.find(y=>y.k===k);return x?fmt(x.d,{month:'short',day:'numeric'}):k};
 let types={},stops={},custom={},hidden=[],day='plan',pick=DAYS[0].k,stations=[];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
-const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+// shared plan: put the Firebase Realtime Database address here
+const SYNC_URL='';
+const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1};
+let syncPush=null;
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SHARED[k]&&syncPush)syncPush(k)};
 {const s=load('tt-day2',null);if(s==='plan'||s==='rail'||DAYS.some(x=>x.k===s))day=s}
 
 const $=id=>document.getElementById(id);
@@ -813,11 +817,43 @@ function infoLines(p){const i=infoOf(p);if(!i)return[];const o=[],L=(k,v)=>o.pus
 
 // storage
 function setStatus(t){$('status').textContent=t}
-function saveStops(){keep('tt-stops2',stops);setStatus('Saved on this device')}
+function saveStops(){keep('tt-stops2',stops);setStatus(SYNC_URL?'Saved':'Saved on this device')}
 types=load('tt-types',{});stops=load('tt-stops2',{});custom=load('tt-ideas',{});hidden=load('tt-hidden',[]);
 // carry over stops made before the Plan tab
 {const old=load('tt-stops',null);if(old&&!Object.keys(stops).length){for(const s of Object.values(old)){if(!s||!s.day)continue;const m=[...IDEAS,...stations].find(p=>p.name===s.name&&Math.abs(p.lat-s.lat)<1e-4);let ref=m&&m.id;if(!ref){ref=uid('c');custom[ref]={id:ref,kind:'idea',custom:true,name:s.name,lat:s.lat,lng:s.lng,g:s.g||'',link:'',note:''}}stops[s.id]={...s,ref}}keep('tt-ideas',custom);keep('tt-stops2',stops)}}
-draw(true);setStatus(Object.keys(stops).length?'Saved on this device':'Your plan saves as you go');
+draw(true);setStatus(Object.keys(stops).length?(SYNC_URL?'Saved':'Saved on this device'):'Your plan saves as you go');
+// shared plan sync
+if(SYNC_URL){
+  const base=SYNC_URL.replace(/\/+$/,'')+'/tokyo',KEYS=Object.keys(SHARED),enc=k=>k.slice(3),note=$('syncNote');
+  let pending=load('tt-pending',{}),last={},remote={},queued=false,timer=null,ok=null,first=true;
+  const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:favs;
+  const keepP=()=>{try{localStorage.setItem('tt-pending',JSON.stringify(pending))}catch(e){}};
+  const net=v=>{if(v===ok)return;ok=v;note.textContent=v?'Your plan is shared and updates live.':'Offline. Changes save on this phone and share when you’re back online.'};
+  const flush=()=>{timer=null;const ks=Object.keys(pending);if(!ks.length)return;const body={};for(const k of ks)body[enc(k)]=JSON.stringify(cur(k));
+    fetch(base+'.json',{method:'PATCH',body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw 0;for(const k of ks){last[k]=body[enc(k)];if(JSON.stringify(cur(k))===body[enc(k)])delete pending[k]}keepP();net(true);if(Object.keys(pending).length)push()})
+    .catch(()=>{net(false);clearTimeout(timer);timer=setTimeout(flush,15000)})};
+  const push=()=>{clearTimeout(timer);timer=setTimeout(flush,400)};
+  syncPush=k=>{pending[k]=1;keepP();push()};
+  const popOpen=()=>!!(map._popup&&map._popup.isOpen&&map._popup.isOpen());
+  const apply=()=>{if(popOpen()){queued=true;return}let ch=false;
+    for(const k of KEYS){if(pending[k])continue;const v=remote[enc(k)];if(typeof v!=='string'||v===last[k])continue;let o;try{o=JSON.parse(v)}catch(e){continue}
+      last[k]=v;if(v===JSON.stringify(cur(k)))continue;ch=true;try{localStorage.setItem(k,v)}catch(e){}
+      if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else favs=o}
+    if(ch){draw();setStatus('Updated from the shared plan')}};
+  map.on('popupclose',()=>{if(queued){queued=false;setTimeout(apply,0)}});
+  const start=()=>{const es=new EventSource(base+'.json');
+    const on=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m)return;const path=m.path||'/';
+      if(path==='/'){if(e.type==='put')remote=m.data&&typeof m.data==='object'?m.data:{};else Object.assign(remote,m.data||{})}
+      else{const key=path.split('/')[1];if(e.type==='put')remote[key]=m.data;else if(m.data&&typeof m.data==='object'&&typeof remote[key]!=='string')remote[key]=Object.assign(remote[key]||{},m.data)}
+      net(true);
+      if(first&&path==='/'){first=false;for(const k of KEYS)if(typeof remote[enc(k)]!=='string')pending[k]=1;keepP();if(Object.keys(pending).length)push()}
+      apply()};
+    es.addEventListener('put',on);es.addEventListener('patch',on);
+    es.addEventListener('cancel',()=>{net(false);es.close()});es.addEventListener('auth_revoked',()=>{net(false);es.close()});
+    es.onerror=()=>net(false)};
+  start();addEventListener('online',()=>{if(Object.keys(pending).length)push()});
+}
+
 
 // search
 const q=$('q'),hits=$('hits');
