@@ -443,7 +443,9 @@ const catOf=p=>p.kind==='station'?'station':p.kind==='stop'?((byId(p.ref)||{}).c
 const typeSel=(cur)=>h('select',{id:'f-type'},...CATS.flatMap(([g,l])=>l.filter(c=>!['home','airport','station'].includes(c[0])).map(c=>h('option',{value:c[0],textContent:c[1],selected:c[0]===cur}))));
 const allPts=()=>[HOME,AIR,...ideas(),...stations];
 const onDays=id=>Object.values(stops).filter(s=>s.ref===id).sort((a,b)=>a.day.localeCompare(b.day));
-const ofDay=k=>Object.values(stops).filter(s=>s.day===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name));
+// fixed first-day event: landing at Haneda, then home (ANA NH101 lands 3:40 PM)
+const ARRIVE={id:'arrive',kind:'stop',arrive:true,ref:'hnd',cat:'airport',day:DAYS[0].k,name:'Land at Haneda, head home',time:'15:40',end:'16:40',home:true,lat:AIR.lat,lng:AIR.lng,g:AIR.g,note:'Your ANA flight lands at 3:40 PM. Allow about an hour for passport check, bags and customs.',link:'',tix:''};
+const ofDay=k=>[...Object.values(stops),...(k===ARRIVE.day?[ARRIVE]:[])].filter(s=>s.day===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name));
 
 function linksFor(p){
   const links=h('div',{className:'links'},h('a',{href:gmap(p),target:'_blank',rel:'noopener',textContent:'Google listing'}));
@@ -466,9 +468,10 @@ function popFor(p){
   const t3=h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')});
   box.append(fid?h('div',{className:'ttl'},t3,heartBtn(fid,()=>{if(day==='plan')drawPlan(false)})):t3,h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   const er=h('p',{className:'err',role:'alert'});
+  if(p.arrive){box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),h('p',{textContent:p.note}),linksFor(p));return box}
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
-    const tm=slotPick('f-time',p.time,{day:()=>p.day,skip:p.id}),te=slotPick('f-end',p.end,{day:()=>p.day,skip:p.id,after:()=>tm.value});pairTimes(tm,te);const hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
+    const cd=()=>({...p,home:hm.checked}),tm=slotPick('f-time',p.time,{cand:cd,skip:p.id}),te=slotPick('f-end',p.end,{cand:cd,skip:p.id,after:()=>tm.value});pairTimes(tm,te);const hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
     box.append(h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
       h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er,
       h('div',{className:'row'},
@@ -484,7 +487,7 @@ function popFor(p){
   if(on.length)box.append(h('p',{textContent:'On '+on.map(s=>short(s.day)+(s.time?' '+fmtT(s.time):'')).join(', ')}));
   let ty=null;if(p.kind==='idea'&&p.custom){ty=typeSel(p.cat);box.append(h('label',{htmlFor:'f-type',textContent:'Type'}),ty);ty.addEventListener('change',()=>{snap();if(p.custom){custom[p.id].cat=ty.value;keep('tt-ideas',custom)}else{types[p.id]=ty.value;keep('tt-types',types)}draw()})}
   const sel=h('select',{id:'f-day'},...DAYS.map(x=>h('option',{value:x.k,textContent:fmt(x.d,{weekday:'short',month:'short',day:'numeric'}),selected:x.k===pick})));
-  const tm=slotPick('f-time','',{day:()=>sel.value}),te=slotPick('f-end','',{day:()=>sel.value,after:()=>tm.value});pairTimes(tm,te,sel);const hm=h('input',{id:'f-home',type:'checkbox'}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
+  const cd=()=>({id:'new',kind:'stop',ref:p.id,day:sel.value,name:p.name,lat:p.lat,lng:p.lng,home:hm.checked}),tm=slotPick('f-time','',{cand:cd}),te=slotPick('f-end','',{cand:cd,after:()=>tm.value});pairTimes(tm,te,sel);const hm=h('input',{id:'f-home',type:'checkbox'}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
   box.append(h('label',{htmlFor:'f-day',textContent:'Day'}),sel,h('div',{className:'two'},h('div',null,h('label',{htmlFor:'f-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'f-end',textContent:'Ends'}),te)),
     h('label',{className:'chk',htmlFor:'f-home'},hm,'Return home after this'),h('label',{htmlFor:'f-link',textContent:'Booking or other link'}),lk,er);
   const row=h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Add to day',on:{click:()=>{
@@ -510,18 +513,18 @@ function slotPick(id,val,o){
   wrap.refresh=()=>{if(pane)render()};
   const shut=()=>{if(pane){pane.remove();shade.remove();pane=shade=null}};
   const choose=t=>{cur=t;label();shut();wrap.dispatchEvent(new Event('change'))};
-  function booked(){return ofDay(o.day()).filter(x=>x.id!==o.skip&&x.time).map(x=>{const a=toM(x.time),b=finM(x);return{a,b:b>a?b:a+15,txt:x.name+', '+when(x)}})}
   function render(){
-    const bk=booked(),st=o.after?o.after():'',s0=st?toM(st):null,parts=[];
+    const base=o.cand(),st=o.after?o.after():'',s0=st?toM(st):null,parts=[];
     for(const[nm,p0,p1]of PARTS){const rows=[];
       for(let hr=p0;hr<p1;hr+=60){const cells=[];let any=false;
         for(let m=hr;m<hr+60;m+=15){const mm=m%1440;
           if(s0!=null&&mm<=s0){cells.push(null);continue}
-          let hit;if(!o.after)hit=bk.find(x=>mm>=x.a&&mm<x.b);else if(s0!=null)hit=bk.find(x=>s0<x.b&&x.a<mm);else hit=bk.find(x=>mm>x.a&&mm<=x.b);
-          cells.push({t:fromM(mm),hit});any=true}
+          const t=fromM(mm),msg=o.after?clash({...base,time:st,end:t},o.skip):clash({...base,time:t,end:''},o.skip);
+          cells.push({t,hit:msg?{txt:msg}:null});any=true}
         if(any)rows.push({hr,cells})}
       if(rows.length)parts.push({nm,rows})}
     const body=pane.querySelector('.tpbody');body.replaceChildren();
+    if(o.after&&s0==null){body.append(h('p',{textContent:'Pick a start time first.'}));return}
     if(!parts.length){body.append(h('p',{textContent:'No later times this day.'}));return}
     if(!parts.some(x=>x.nm===tab)){const c=cur&&parts.find(x=>x.rows.some(r=>r.cells.some(z=>z&&z.t===cur)));tab=(c||parts[0]).nm}
     body.append(h('div',{className:'tpt'},...parts.map(x=>h('button',{type:'button',className:x.nm===tab?'on':'',textContent:x.nm,on:{click:()=>{tab=x.nm;render()}}}))));
@@ -533,7 +536,7 @@ function slotPick(id,val,o){
         if(!z){g.append(h('span'));continue}
         if(z.hit&&!said.has(z.hit.txt)){said.add(z.hit.txt);notes.push(z.hit.txt)}
         g.append(h('button',{type:'button',className:'c'+(z.t===cur?' on':''),disabled:!!z.hit,textContent:':'+z.t.slice(3),'aria-label':fmtT(z.t)+(z.hit?', booked':''),on:{click:()=>choose(z.t)}}))}
-      for(const n of notes)g.append(h('span',{className:'n',textContent:(o.after&&s0!=null?'Runs into ':'Booked: ')+n}))}
+      for(const n of notes)g.append(h('span',{className:'n',textContent:n}))}
     body.append(g)}
   btn.addEventListener('click',()=>{
     document.querySelectorAll('.tpsheet,.tpshade').forEach(x=>x.remove());
@@ -558,6 +561,7 @@ function clash(c,skip){
   if(c.ref&&others.some(x=>x.ref===c.ref))return'This is already on '+short(c.day)+'.';
   if(!c.time){if(c.end)return'Add a start time too.';return''}
   const c0=toM(c.time),c1=finM(c),timed=others.filter(x=>x.time);
+  const arr=others.find(x=>x.arrive);if(arr&&c0<toM(arr.time))return'You land at Haneda at '+fmtT(arr.time)+' this day.';
   for(const x of timed){const x0=toM(x.time),x1=finM(x);if(x0===c0||(c0<x1&&x0<c1))return'This overlaps '+x.name+' ('+when(x)+').'}
   const before=timed.filter(x=>toM(x.time)<c0).pop(),after=timed.find(x=>toM(x.time)>c0);
   if(before){const m=goMin(before,c),ok=finM(before)+m;if(ok>c0)return'After '+before.name+(before.end?' ends at '+fmtT(before.end):' at '+fmtT(before.time))+', it takes about '+m+' min to get here. Start at '+(ok<1440?fmtT(fromM(ok)):'a later time')+' or later.'}
@@ -645,18 +649,18 @@ function drawDay(fit){
   const seen=new Set();
   for(const p of pts){if(p.ref&&p.ref.startsWith('st'))continue;const s=nearest(p);if(!s||seen.has(s.id)||km(p,s)>3)continue;seen.add(s.id);
     L.marker([s.lat,s.lng],{icon:mk('station',{size:26,cls:'st'})}).bindTooltip(s.name+' Station',{permanent:true,interactive:true,direction:'right',offset:[12,0],className:'stlabel'}).on('click',()=>openAt(s)).addTo(nearL)}
-  const route=[HOME];for(const s of list){route.push(s);if(s.home)route.push(HOME)}
+  const route=list[0]&&list[0].arrive?[]:[HOME];for(const s of list){route.push(s);if(s.home)route.push(HOME)}
   if(list.length){if(pathsOn)drawPaths(route,dayL);else{const ac=css('--acc')||'#e3437a';for(let i=1;i<route.length;i++){const a=route[i-1],b=route[i];if(km(a,b)*1.3<1.5)walkLine(a,b,dayL,ac);else L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{color:ac,weight:3,dashArray:'6 8',interactive:false}).addTo(dayL)}}}
   list.forEach((s,i)=>L.marker([s.lat,s.lng],{icon:mk(catOf(s),{num:i+1,size:34}),zIndexOffset:1000}).on('click',()=>openAt(s)).addTo(dayL));
   const ol=$('list');ol.replaceChildren();
   const hi=h('span',{className:'mk sm'});hi.style.setProperty('--c',CAT.home.color);hi.style.setProperty('--s','30px');hi.innerHTML=glyph(CAT.home);
-  ol.append(h('li',{className:'stop'},hi,h('div',null,h('button',{className:'name',type:'button',textContent:'Your apartment',on:{click:()=>{map.setView([HOME.lat,HOME.lng],15);openAt(HOME)}}}),h('div',{className:'t',textContent:'Start'}))));
+  if(!(list[0]&&list[0].arrive))ol.append(h('li',{className:'stop'},hi,h('div',null,h('button',{className:'name',type:'button',textContent:'Your apartment',on:{click:()=>{map.setView([HOME.lat,HOME.lng],15);openAt(HOME)}}}),h('div',{className:'t',textContent:'Start'}))));
   if(!list.length)ol.append(h('li',{className:'empty',textContent:'Nothing on this day yet. Add spots from the Plan tab.'}));
   let prev=HOME,ready=null;
   const legRow=(a,b)=>{const m=legMin(a,b);const lb=b.time?minus(b.time,m):'';const late=ready!=null&&b.time&&ready+m>toM(b.time);
     ol.append(h('li',{className:'leg'+(late?' late':'')},(late?'Not enough time to get here · ':'')+leg(a,b)+(lb?' · leave by '+fmtT(lb):'')+' · ',h('a',{href:groute(a,b),target:'_blank',rel:'noopener',textContent:'Route'})))};
   list.forEach((s,i)=>{
-    legRow(prev,s);
+    if(!s.arrive)legRow(prev,s);
     const c=CAT[catOf(s)]||CAT.other;const ic=h('span',{className:'mk sm'});ic.style.setProperty('--c',c.color);ic.style.setProperty('--s','30px');ic.innerHTML=glyph(c)+'<b>'+(i+1)+'</b>';
     ol.append(h('li',{className:'stop'},ic,h('div',null,
       h('button',{className:'name',type:'button',textContent:s.name,on:{click:()=>{map.setView([s.lat,s.lng],Math.max(map.getZoom(),15));openAt(s)}}}),
