@@ -992,9 +992,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden){open(f
 {
 const $=id=>document.getElementById(id),btn=$('sgBtn'),box=$('sgBox'),tx=$('sgText'),send=$('sgSend'),note=$('sgNote'),list=$('sgList');
 const SU=window.ttSync||'',url=SU?SU.replace(/\/+$/,'')+'/tokyo/suggest.json':'';
+// Results of each check, by suggestion key: key:['added','Place name'] or key:['notfound','']
+const SUGDONE={};
 const ST={added:['Added','ok'],notfound:["Couldn't find",'no']};
 const show=d=>{list.replaceChildren();const rows=Object.entries(d||{}).filter(([k,v])=>v&&typeof v.t==='string').sort((a,b)=>(b[1].at||0)-(a[1].at||0));
-  for(const[k,v]of rows){const st=ST[v.s]||['Waiting',''];list.append(Object.assign(document.createElement('li'),{}));const li=list.lastChild;
+  for(const[k,v0]of rows){const v=SUGDONE[k]?{...v0,s:SUGDONE[k][0],n:SUGDONE[k][1]}:v0;const st=ST[v.s]||['Waiting',''];list.append(Object.assign(document.createElement('li'),{}));const li=list.lastChild;
     const sp=document.createElement('span');sp.textContent=v.t+(v.n?' ('+v.n+')':'');const b=document.createElement('b');b.textContent=st[0];if(st[1])b.className=st[1];li.append(sp,b)}};
 const load=()=>{if(!url){note.textContent='Sharing is off, so suggestions can\'t be sent.';return}
   fetch(url).then(r=>r.ok?r.json():Promise.reject()).then(show).catch(()=>{note.textContent="Couldn't load suggestions. Check your connection."})};
