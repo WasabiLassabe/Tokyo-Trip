@@ -142,7 +142,12 @@ body.rail .legend,body.rail .qkey{display:none}
 .rgrp button::before{content:'\25B8 ';display:inline-block;width:1.1em}
 .rgrp button[aria-expanded=true]::before{content:'\25BE '}
 .rgrp{list-style:none}
-.sortrow{list-style:none;margin:0 0 4px}.sortrow select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.sortrow{list-style:none;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mk i.fv{position:absolute;top:-7px;left:-7px;font-style:normal;font-size:15px;line-height:1;color:#e03131;text-shadow:0 0 2px #fff,0 0 2px #fff}
+button.fav{flex:none;margin-left:auto;font-size:22px;line-height:1;min-width:44px;min-height:44px;background:none;border:0;color:#e03131;cursor:pointer}
+.ttl{display:flex;align-items:flex-start;gap:6px}.ttl h3{flex:1}
+.typebox{list-style:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px}
+.typebox .tg{font-weight:700;margin:10px 0 2px}.typebox .chk{display:flex;align-items:center;gap:8px;min-height:36px}.sortrow select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .hist{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
 .btn.q[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .hist .btn{min-height:36px;padding:6px 12px}
@@ -341,7 +346,7 @@ IDEAS.forEach(p=>p.cat=IC[+p.id.slice(1)]||'other');HOME.cat='home';AIR.cat='air
 const SAKURA='<svg viewBox="-12 -12 24 24" width="15" height="15" aria-hidden="true"><g fill="#fff">'+[0,72,144,216,288].map(a=>'<ellipse cx="0" cy="-6" rx="4" ry="6" transform="rotate('+a+')"/>').join('')+'</g><circle r="2.4" fill="#f06595"/></svg>';
 const glyph=c=>c.icon==='sakura'?SAKURA:'<i class="fa-solid '+c.icon+'" aria-hidden="true"></i>';
 function mk(cat,opt={}){const c=CAT[cat]||CAT.other;const s=opt.size||30;
-  return L.divIcon({className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],html:'<span class="mk'+(opt.cls?' '+opt.cls:'')+'" style="--c:'+c.color+';--s:'+s+'px">'+glyph(c)+(opt.num?'<b>'+opt.num+'</b>':'')+(opt.used?'<u></u>':'')+'</span>'})}
+  return L.divIcon({className:'',iconSize:[s,s],iconAnchor:[s/2,s/2],html:'<span class="mk'+(opt.cls?' '+opt.cls:'')+'" style="--c:'+c.color+';--s:'+s+'px">'+glyph(c)+(opt.num?'<b>'+opt.num+'</b>':'')+(opt.used?'<u></u>':'')+(opt.fav?'<i class="fv">♥</i>':'')+'</span>'})}
 const START=new Date(2027,2,24),N=14;
 const DAYS=[...Array(N)].map((_,i)=>{const d=new Date(START);d.setDate(d.getDate()+i);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return{k,d}});
 const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
@@ -410,7 +415,9 @@ function popFor(p){
     setTimeout(()=>nm.focus(),50);
     return box;
   }
-  box.append(h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')}),h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
+  const fid=p.kind==='idea'?p.id:(p.kind==='stop'&&p.ref&&!p.ref.startsWith('st')&&byId(p.ref)?p.ref:null);
+  const t3=h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')});
+  box.append(fid?h('div',{className:'ttl'},t3,heartBtn(fid,()=>{if(day==='plan')drawPlan(false)})):t3,h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   const er=h('p',{className:'err',role:'alert'});
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
@@ -487,24 +494,41 @@ function drawTabs(){
     ...DAYS.map(x=>h('button',{type:'button','aria-pressed':String(x.k===day),on:{click:go(x.k)}},
       h('span',{textContent:fmt(x.d,{weekday:'short'})}),h('b',{textContent:fmt(x.d,{month:'short',day:'numeric'})}),h('i',{textContent:cnt[x.k]?cnt[x.k]+(cnt[x.k]>1?' stops':' stop'):' '}))));
 }
-let listSort=load('tt-sort','type');
+let listSort=load('tt-sort','type'),favs=load('tt-favs',[]),showMode=load('tt-show','all'),hideT=load('tt-hidet',[]),typesOpen=false;
+const isFav=id=>favs.includes(id);
+const shown=p=>(showMode!=='fav'||isFav(p.id))&&!hideT.includes(p.cat);
+function heartBtn(id,redraw){const b=h('button',{type:'button',className:'fav','aria-label':'Favorite'});
+  const paint=()=>{const on=isFav(id);b.textContent=on?'♥':'♡';b.setAttribute('aria-pressed',String(on))};paint();
+  b.addEventListener('click',e=>{e.stopPropagation();favs=isFav(id)?favs.filter(x=>x!==id):[...favs,id];keep('tt-favs',favs);paint();if(redraw)redraw()});return b}
 const LIST_ORDER=['Food and drink','Emergency','Fun and shopping','Museums and culture','Parks and nature','Everyday','Getting around'];
 function drawPlan(fit){
   map.addLayer(ideaL);map.addLayer(airL);dayL.clearLayers();nearL.clearLayers();ideaL.clearLayers();showStations();
   $('dayTitle').textContent='Plan';
-  for(const p of ideas()){
+  for(const p of ideas()){if(!shown(p))continue;
     const used=onDays(p.id).length>0;
-    L.marker([p.lat,p.lng],{icon:mk(p.cat,{used})}).bindTooltip(p.name,{direction:'top',offset:[0,-14]}).on('click',()=>openAt(p)).addTo(ideaL);
+    L.marker([p.lat,p.lng],{icon:mk(p.cat,{used,fav:isFav(p.id)})}).bindTooltip(p.name,{direction:'top',offset:[0,-14]}).on('click',()=>openAt(p)).addTo(ideaL);
   }
   const ol=$('list');ol.replaceChildren(h('li',{className:'empty',textContent:'Tap a spot to add it to a day. Tap anywhere on the map to save a new spot.'}));
   const ico=(cat,used)=>{const c=CAT[cat]||CAT.other;const e=h('span',{className:'mk sm'+(used?' on':'')});e.style.setProperty('--c',c.color);e.style.setProperty('--s','30px');e.innerHTML=glyph(c)+(used?'<u></u>':'');return e};
   // sort picker: changes the order inside each group, never the group order
   const ss=h('select',{id:'f-sort','aria-label':'Sort spots'},...[['type','Sort by type'],['near','Closest to home'],['far','Furthest from home'],['az','A to Z']].map(([v,t])=>h('option',{value:v,textContent:t,selected:v===listSort})));
   ss.addEventListener('change',()=>{listSort=ss.value;keep('tt-sort',listSort);drawPlan(false)});
-  ol.append(h('li',{className:'sortrow'},ss));
+  const sm=h('select',{id:'f-show','aria-label':'Which spots to show'},...[['all','All spots'],['fav','Favorites only']].map(([v,t])=>h('option',{value:v,textContent:t,selected:v===showMode})));
+  sm.addEventListener('change',()=>{showMode=sm.value;keep('tt-show',showMode);drawPlan(false)});
+  const tb=h('button',{type:'button',className:'btn q','aria-expanded':String(typesOpen),textContent:'Types'+(hideT.length?' ('+hideT.length+' hidden)':''),on:{click:()=>{typesOpen=!typesOpen;drawPlan(false)}}});
+  ol.append(h('li',{className:'sortrow'},ss,sm,tb));
+  if(typesOpen){
+    const setAll=v=>{hideT=v;keep('tt-hidet',hideT);drawPlan(false)};
+    const box=h('li',{className:'typebox'},h('div',{className:'row'},h('button',{type:'button',className:'btn q',textContent:'Show all',on:{click:()=>setAll([])}}),h('button',{type:'button',className:'btn q',textContent:'Hide all',on:{click:()=>setAll(CATS.flatMap(([g,l])=>l.map(c=>c[0])).filter(k=>!['home','airport','station'].includes(k)))}})));
+    for(const [g,l] of CATS){const cs=l.filter(c=>!['home','airport','station'].includes(c[0]));if(!cs.length)continue;
+      box.append(h('p',{className:'tg',textContent:g}),...cs.map(c=>{const cb=h('input',{type:'checkbox',id:'ft-'+c[0],checked:!hideT.includes(c[0])});
+        cb.addEventListener('change',()=>{hideT=cb.checked?hideT.filter(x=>x!==c[0]):[...hideT,c[0]];keep('tt-hidet',hideT);drawPlan(false)});
+        return h('label',{className:'chk',htmlFor:'ft-'+c[0]},cb,ico(c[0],false),c[1])}))}
+    ol.append(box);
+  }
   const dist=p=>km(HOME,p),ci=Object.keys(CAT);
   const cmp={type:(a,b)=>ci.indexOf(a.cat)-ci.indexOf(b.cat)||a.name.localeCompare(b.name),near:(a,b)=>dist(a)-dist(b),far:(a,b)=>dist(b)-dist(a),az:(a,b)=>a.name.localeCompare(b.name)}[listSort]||((a,b)=>0);
-  const by={};for(const p of ideas()){const g=(CAT[p.cat]||CAT.other).group;(by[g]=by[g]||[]).push(p)}
+  const by={};const vis=ideas().filter(shown);if(!vis.length)ol.append(h('li',{className:'empty',textContent:'No spots match these filters.'}));for(const p of vis){const g=(CAT[p.cat]||CAT.other).group;(by[g]=by[g]||[]).push(p)}
   const order=[...LIST_ORDER,...Object.keys(by).filter(g=>!LIST_ORDER.includes(g))];
   for(const g of order){if(!by[g])continue;
     const key='list-'+g,open=!fold[key];
@@ -515,7 +539,7 @@ function drawPlan(fit){
       const sub=on.length?'On '+on.map(s=>short(s.day)).join(', '):(CAT[p.cat]||CAT.other).label;
       ol.append(h('li',{className:'stop'},ico(p.cat,on.length>0),h('div',null,
         h('button',{className:'name',type:'button',textContent:p.name,on:{click:()=>{map.setView([p.lat,p.lng],Math.max(map.getZoom(),14));openAt(p)}}}),
-        h('div',{className:'t',textContent:sub+(listSort==='near'||listSort==='far'?' · '+(km1<10?km1.toFixed(1):Math.round(km1))+' km':'')}))));
+        h('div',{className:'t',textContent:sub+(listSort==='near'||listSort==='far'?' · '+(km1<10?km1.toFixed(1):Math.round(km1))+' km':'')})),heartBtn(p.id,()=>drawPlan(false))));
     }
   }
   if(fit)map.setView([35.64,139.74],11);
