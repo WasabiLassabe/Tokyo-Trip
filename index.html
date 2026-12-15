@@ -125,6 +125,11 @@ ol{list-style:none;margin:0;padding:0}
 .num.home{background:var(--home);color:var(--bg)}
 .stop button.name{font:inherit;font-weight:600;background:none;border:0;padding:0;color:var(--ink);text-align:left;cursor:pointer}
 .stop .t{font-size:14px;color:var(--soft)}
+.stop>div{flex:1;min-width:0}
+.sacts{display:flex;gap:8px;margin-top:6px}
+.sacts button{font:600 14px Figtree,sans-serif;padding:6px 12px;border-radius:8px;border:1px solid var(--line,#ccc);background:none;color:var(--ink);cursor:pointer}
+.ied{margin-top:8px;padding:10px;border:1px solid var(--line,#ccc);border-radius:10px}
+.ied label{display:block;font-size:14px;color:var(--soft);margin:4px 0}
 .empty{color:var(--soft);margin:12px 0}
 .credit{font-size:13px;color:var(--soft);margin-top:24px}
 .pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;font:800 15px Figtree,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgb(0 0 0/.3)}
@@ -669,7 +674,7 @@ function drawDay(fit){
     const c=CAT[catOf(s)]||CAT.other;const ic=h('span',{className:'mk sm'});ic.style.setProperty('--c',c.color);ic.style.setProperty('--s','30px');ic.innerHTML=glyph(c)+'<b>'+(i+1)+'</b>';
     ol.append(h('li',{className:'stop'},ic,h('div',null,
       h('button',{className:'name',type:'button',textContent:s.name,on:{click:()=>{map.setView([s.lat,s.lng],Math.max(map.getZoom(),15));openAt(s)}}}),
-      h('div',{className:'t',textContent:when(s)+' · '+c.label}))));
+      h('div',{className:'t',textContent:when(s)+' · '+c.label}),listEdit(s))));
     prev=s;ready=s.time?finM(s):null;
     if(s.home){
       const m=legMin(s,HOME);let back='';if(s.end){const[H,M]=s.end.split(':').map(Number);const x=H*60+M+m;if(x<24*60)back=String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')}
@@ -680,6 +685,24 @@ function drawDay(fit){
   });
   if(fit)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])),{padding:[40,40],maxZoom:14});
 }
+function listEdit(s){
+  const acts=h('div',{className:'sacts'}),wrap=h('div',null,acts);
+  const shut=()=>{const e=wrap.querySelector('.ied');if(e)e.remove();document.dispatchEvent(new Event('ttedit'))};
+  const open=()=>{
+    document.querySelectorAll('#list .ied').forEach(x=>x.remove());const er=h('p',{className:'err',role:'alert'});let ed;
+    if(s.arrive){const lt=slotPick('e-land',s.time,{cand:()=>({day:''})});
+      ed=h('div',{className:'ied'},h('label',{htmlFor:'e-land',textContent:'Flight lands at'}),lt,
+        h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Save',on:{click:()=>{if(!lt.value)return;keep('tt-arrive',{t:lt.value});setArrive({t:lt.value});shut();draw()}}}),
+          h('button',{className:'btn q',type:'button',textContent:'Cancel',on:{click:shut}})))}
+    else{const p=stops[s.id];if(!p)return;
+      const cd=()=>({...p}),tm=slotPick('e-time',p.time,{cand:cd,skip:p.id}),te=slotPick('e-end',p.end,{cand:cd,skip:p.id,after:()=>tm.value});pairTimes(tm,te);
+      ed=h('div',{className:'ied'},h('div',{className:'two'},h('div',null,h('label',{htmlFor:'e-time',textContent:'Starts'}),tm),h('div',null,h('label',{htmlFor:'e-end',textContent:'Ends'}),te)),er,
+        h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Save',on:{click:()=>{const n={...p,time:tm.value,end:te.value};const e=clash(n,p.id);if(e){er.textContent=e;return}snap();stops[p.id]=n;saveStops();shut();draw()}}}),
+          h('button',{className:'btn q',type:'button',textContent:'Cancel',on:{click:shut}})))}
+    wrap.append(ed)};
+  acts.append(h('button',{type:'button',textContent:s.arrive?'Change landing time':'Change time',on:{click:()=>{wrap.querySelector('.ied')?shut():open()}}}));
+  if(!s.arrive)acts.append(h('button',{type:'button',textContent:'Remove',on:{click:()=>{snap();delete stops[s.id];saveStops();document.dispatchEvent(new Event('ttedit'));draw()}}}));
+  return wrap}
 function draw(fit){map.closePopup();drawTabs();drawHist();setRail(day==='rail');day==='plan'?drawPlan(fit):day==='rail'?drawRail(fit):drawDay(fit);drawKey()}
 
 // railway tab
@@ -896,13 +919,14 @@ if(SYNC_URL&&window.EventSource){
     .catch(()=>{net(false);clearTimeout(timer);timer=setTimeout(flush,15000)})};
   const push=()=>{clearTimeout(timer);timer=setTimeout(flush,400)};
   syncPush=k=>{pending[k]=1;keepP();push()};
-  const popOpen=()=>!!(map._popup&&map._popup.isOpen&&map._popup.isOpen());
+  const popOpen=()=>!!(map._popup&&map._popup.isOpen&&map._popup.isOpen())||!!document.querySelector('#list .ied,.tpsheet');
   const apply=()=>{if(popOpen()){queued=true;return}let ch=false;
     for(const k of KEYS){if(pending[k])continue;const v=remote[enc(k)];if(typeof v!=='string'||v===last[k])continue;let o;try{o=JSON.parse(v)}catch(e){continue}
       last[k]=v;if(v===JSON.stringify(cur(k)))continue;ch=true;try{localStorage.setItem(k,v)}catch(e){}
       if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else if(k==='tt-arrive')setArrive(o);else favs=o}
     if(ch){draw();setStatus('Updated from the shared plan')}};
   map.on('popupclose',()=>{if(queued){queued=false;setTimeout(apply,0)}});
+  document.addEventListener('ttedit',()=>{if(queued){queued=false;setTimeout(apply,0)}});
   const start=()=>{const es=new EventSource(base+'.json');
     const on=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(!m)return;const path=m.path||'/';
       if(path==='/'){if(e.type==='put')remote=m.data&&typeof m.data==='object'?m.data:{};else Object.assign(remote,m.data||{})}
