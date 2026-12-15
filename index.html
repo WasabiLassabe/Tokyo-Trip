@@ -389,7 +389,7 @@ const short=k=>{const x=DAYS.find(y=>y.k===k);return x?fmt(x.d,{month:'short',da
 let types={},stops={},custom={},hidden=[],day='plan',pick=DAYS[0].k,stations=[];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
 // shared plan: put the Firebase Realtime Database address here
-const SYNC_URL='';
+const SYNC_URL='https://tokyo-trip-10894-default-rtdb.firebaseio.com/';
 const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1};
 let syncPush=null;
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SHARED[k]&&syncPush)syncPush(k)};
@@ -823,7 +823,7 @@ types=load('tt-types',{});stops=load('tt-stops2',{});custom=load('tt-ideas',{});
 {const old=load('tt-stops',null);if(old&&!Object.keys(stops).length){for(const s of Object.values(old)){if(!s||!s.day)continue;const m=[...IDEAS,...stations].find(p=>p.name===s.name&&Math.abs(p.lat-s.lat)<1e-4);let ref=m&&m.id;if(!ref){ref=uid('c');custom[ref]={id:ref,kind:'idea',custom:true,name:s.name,lat:s.lat,lng:s.lng,g:s.g||'',link:'',note:''}}stops[s.id]={...s,ref}}keep('tt-ideas',custom);keep('tt-stops2',stops)}}
 draw(true);setStatus(Object.keys(stops).length?(SYNC_URL?'Saved':'Saved on this device'):'Your plan saves as you go');
 // shared plan sync
-if(SYNC_URL){
+if(SYNC_URL&&window.EventSource){
   const base=SYNC_URL.replace(/\/+$/,'')+'/tokyo',KEYS=Object.keys(SHARED),enc=k=>k.slice(3),note=$('syncNote');
   let pending=load('tt-pending',{}),last={},remote={},queued=false,timer=null,ok=null,first=true;
   const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:favs;
