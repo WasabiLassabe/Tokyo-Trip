@@ -398,7 +398,7 @@ let types={},stops={},custom={},hidden=[],day='plan',pick=DAYS[0].k,stations=[];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
 // shared plan: put the Firebase Realtime Database address here
 const SYNC_URL='https://tokyo-trip-10894-default-rtdb.firebaseio.com/';
-const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1};
+const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1,'tt-arrive':1};
 let syncPush=null;
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SHARED[k]&&syncPush)syncPush(k)};
 {const s=load('tt-day2',null);if(s==='plan'||s==='rail'||DAYS.some(x=>x.k===s))day=s}
@@ -444,7 +444,10 @@ const typeSel=(cur)=>h('select',{id:'f-type'},...CATS.flatMap(([g,l])=>l.filter(
 const allPts=()=>[HOME,AIR,...ideas(),...stations];
 const onDays=id=>Object.values(stops).filter(s=>s.ref===id).sort((a,b)=>a.day.localeCompare(b.day));
 // fixed first-day event: landing at Haneda, then home (ANA NH101 lands 3:40 PM)
-const ARRIVE={id:'arrive',kind:'stop',arrive:true,ref:'hnd',cat:'airport',day:DAYS[0].k,name:'Land at Haneda, head home',time:'15:40',end:'16:40',home:true,lat:AIR.lat,lng:AIR.lng,g:AIR.g,note:'Your ANA flight lands at 3:40 PM. Allow about an hour for passport check, bags and customs.',link:'',tix:''};
+const ARRIVE={id:'arrive',kind:'stop',arrive:true,ref:'hnd',cat:'airport',day:DAYS[0].k,name:'Land at Haneda, head home',time:'',end:'',home:true,lat:AIR.lat,lng:AIR.lng,g:AIR.g,note:'The hour after landing is for passport check, bags and customs.',link:'',tix:''};
+let arriveT=load('tt-arrive',{t:'15:40'});
+function setArrive(o){arriveT=o&&o.t?o:{t:'15:40'};const[H,M]=arriveT.t.split(':').map(Number),e=Math.min(H*60+M+60,1439);ARRIVE.time=arriveT.t;ARRIVE.end=String(Math.floor(e/60)).padStart(2,'0')+':'+String(e%60).padStart(2,'0')}
+setArrive(arriveT);
 const ofDay=k=>[...Object.values(stops),...(k===ARRIVE.day?[ARRIVE]:[])].filter(s=>s.day===k).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||a.name.localeCompare(b.name));
 
 function linksFor(p){
@@ -464,11 +467,13 @@ function popFor(p){
     setTimeout(()=>nm.focus(),50);
     return box;
   }
-  const fid=p.kind==='idea'?p.id:(p.kind==='stop'&&p.ref&&!p.ref.startsWith('st')&&byId(p.ref)?p.ref:null);
+  const fid=p.kind==='idea'?p.id:(p.kind==='stop'&&!p.arrive&&p.ref&&!p.ref.startsWith('st')&&byId(p.ref)?p.ref:null);
   const t3=h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')});
   box.append(fid?h('div',{className:'ttl'},t3,heartBtn(fid,()=>{if(day==='plan')drawPlan(false)})):t3,h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   const er=h('p',{className:'err',role:'alert'});
-  if(p.arrive){box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),h('p',{textContent:p.note}),linksFor(p));return box}
+  if(p.arrive){const lt=slotPick('f-land',p.time,{cand:()=>({day:''})});
+    box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),h('p',{textContent:p.note}),h('label',{htmlFor:'f-land',textContent:'Flight lands at'}),lt,
+      h('div',{className:'row'},h('button',{className:'btn',type:'button',textContent:'Save',on:{click:()=>{if(!lt.value)return;keep('tt-arrive',{t:lt.value});setArrive({t:lt.value});map.closePopup();draw()}}})),linksFor(p));return box}
   if(p.kind==='stop'){
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),...infoLines(p),linksFor(p));
     const cd=()=>({...p,home:hm.checked}),tm=slotPick('f-time',p.time,{cand:cd,skip:p.id}),te=slotPick('f-end',p.end,{cand:cd,skip:p.id,after:()=>tm.value});pairTimes(tm,te);const hm=h('input',{id:'f-home',type:'checkbox',checked:!!p.home}),lk=h('input',{id:'f-link',type:'url',placeholder:'https://',value:p.link||''});
@@ -883,7 +888,7 @@ draw(true);setStatus(Object.keys(stops).length?(SYNC_URL?'Saved':'Saved on this 
 if(SYNC_URL&&window.EventSource){
   const base=SYNC_URL.replace(/\/+$/,'')+'/tokyo',KEYS=Object.keys(SHARED),enc=k=>k.slice(3),note=$('syncNote');
   let pending=load('tt-pending',{}),last={},remote={},queued=false,timer=null,ok=null,first=true;
-  const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:favs;
+  const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:k==='tt-arrive'?arriveT:favs;
   const keepP=()=>{try{localStorage.setItem('tt-pending',JSON.stringify(pending))}catch(e){}};
   const net=v=>{if(v===ok)return;ok=v;note.textContent=v?'Your plan is shared and updates live.':'Offline. Changes save on this phone and share when you’re back online.'};
   const flush=()=>{timer=null;const ks=Object.keys(pending);if(!ks.length)return;const body={};for(const k of ks)body[enc(k)]=JSON.stringify(cur(k));
@@ -895,7 +900,7 @@ if(SYNC_URL&&window.EventSource){
   const apply=()=>{if(popOpen()){queued=true;return}let ch=false;
     for(const k of KEYS){if(pending[k])continue;const v=remote[enc(k)];if(typeof v!=='string'||v===last[k])continue;let o;try{o=JSON.parse(v)}catch(e){continue}
       last[k]=v;if(v===JSON.stringify(cur(k)))continue;ch=true;try{localStorage.setItem(k,v)}catch(e){}
-      if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else favs=o}
+      if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else if(k==='tt-arrive')setArrive(o);else favs=o}
     if(ch){draw();setStatus('Updated from the shared plan')}};
   map.on('popupclose',()=>{if(queued){queued=false;setTimeout(apply,0)}});
   const start=()=>{const es=new EventSource(base+'.json');
