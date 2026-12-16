@@ -182,6 +182,7 @@ body.rail .legend,body.rail .qkey{display:none}
 .rgrp{list-style:none}
 .sortrow{list-style:none;margin:0 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mk i.fv{position:absolute;top:-7px;left:-7px;font-style:normal;font-size:15px;line-height:1;color:#e03131;text-shadow:0 0 2px #fff,0 0 2px #fff}
+button.nope+button.fav{margin-left:0}button.nope{margin-left:auto;flex:none;font-size:18px;line-height:1;min-width:40px;min-height:44px;background:none;border:0;color:#adb5bd;cursor:pointer}button.nope[aria-pressed=true]{color:#495057}li.stop.dis{opacity:.45}li.stop.dis .name{text-decoration:line-through}
 button.fav{flex:none;margin-left:auto;font-size:22px;line-height:1;min-width:44px;min-height:44px;background:none;border:0;color:#e03131;cursor:pointer}
 .ttl{display:flex;align-items:flex-start;gap:6px}.ttl h3{flex:1}
 .typebox{list-style:none;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px}
@@ -444,7 +445,7 @@ let types={},stops={},custom={},hidden=[],day='plan',pick=DAYS[0].k,stations=[];
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}};
 // shared plan: put the Firebase Realtime Database address here
 const SYNC_URL='https://tokyo-trip-10894-default-rtdb.firebaseio.com/';window.ttSync=SYNC_URL;
-const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1,'tt-arrive':1};
+const SHARED={'tt-stops2':1,'tt-ideas':1,'tt-hidden':1,'tt-types':1,'tt-favs':1,'tt-arrive':1,'tt-nope':1};
 let syncPush=null;
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(SHARED[k]&&syncPush)syncPush(k)};
 {const s=load('tt-day2',null);if(s==='plan'||s==='rail'||DAYS.some(x=>x.k===s))day=s}
@@ -515,7 +516,7 @@ function popFor(p){
   }
   const fid=p.kind==='idea'?p.id:(p.kind==='stop'&&!p.arrive&&p.ref&&!p.ref.startsWith('st')&&byId(p.ref)?p.ref:null);
   const t3=h('h3',{textContent:p.name+(p.kind==='station'?' Station':'')});
-  box.append(fid?h('div',{className:'ttl'},t3,heartBtn(fid,()=>{if(day==='plan')drawPlan(false)})):t3,h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
+  box.append(fid?h('div',{className:'ttl'},t3,nopeBtn(fid,()=>{if(day==='plan'){map.closePopup();drawPlan(false)}}),heartBtn(fid,()=>{if(day==='plan')drawPlan(false)})):t3,h('p',{className:'ty',textContent:(CAT[catOf(p)]||CAT.other).label}));
   const er=h('p',{className:'err',role:'alert'});
   if(p.arrive){const lt=slotPick('f-land',p.time,{cand:()=>({day:''})});
     box.append(h('p',{textContent:short(p.day)+' · '+when(p)}),h('p',{textContent:p.note}),h('label',{htmlFor:'f-land',textContent:'Flight lands at'}),lt,
@@ -641,17 +642,21 @@ function drawTabs(){
     ...DAYS.map(x=>h('button',{type:'button','aria-pressed':String(x.k===day),on:{click:go(x.k)}},
       h('span',{textContent:fmt(x.d,{weekday:'short'})}),h('b',{textContent:fmt(x.d,{month:'short',day:'numeric'})}),h('i',{textContent:cnt[x.k]?cnt[x.k]+(cnt[x.k]>1?' stops':' stop'):' '}))));
 }
-let listSort=load('tt-sort','type'),favs=load('tt-favs',[]),showMode=load('tt-show','all'),hideT=load('tt-hidet',[]),typesOpen=false;
+let listSort=load('tt-sort','type'),favs=load('tt-favs',[]),showMode=load('tt-show','all'),hideT=load('tt-hidet',[]),nopes=load('tt-nope',[]),noSvc=load('tt-nosvc',false),typesOpen=false;
+const SVC=['police','hospital','konbini','laundry'],isNope=id=>nopes.includes(id);
 const isFav=id=>favs.includes(id);
-const shown=p=>(showMode!=='fav'||isFav(p.id))&&!hideT.includes(p.cat);
+const shown=p=>(showMode!=='fav'||isFav(p.id))&&!hideT.includes(p.cat)&&!(noSvc&&SVC.includes(p.cat));
 function heartBtn(id,redraw){const b=h('button',{type:'button',className:'fav','aria-label':'Favorite'});
   const paint=()=>{const on=isFav(id);b.textContent=on?'♥':'♡';b.setAttribute('aria-pressed',String(on))};paint();
-  b.addEventListener('click',e=>{e.stopPropagation();favs=isFav(id)?favs.filter(x=>x!==id):[...favs,id];keep('tt-favs',favs);paint();if(redraw)redraw()});return b}
+  b.addEventListener('click',e=>{e.stopPropagation();favs=isFav(id)?favs.filter(x=>x!==id):[...favs,id];keep('tt-favs',favs);if(isFav(id)&&isNope(id)){nopes=nopes.filter(x=>x!==id);keep('tt-nope',nopes)}paint();if(redraw)redraw()});return b}
+function nopeBtn(id,redraw){const b=h('button',{type:'button',className:'nope','aria-label':'Not interested'});
+  const paint=()=>{const on=isNope(id);b.textContent=on?'✖':'✕';b.setAttribute('aria-pressed',String(on))};paint();
+  b.addEventListener('click',e=>{e.stopPropagation();nopes=isNope(id)?nopes.filter(x=>x!==id):[...nopes,id];keep('tt-nope',nopes);if(isNope(id)&&isFav(id)){favs=favs.filter(x=>x!==id);keep('tt-favs',favs)}paint();if(redraw)redraw()});return b}
 const LIST_ORDER=['Food and drink','Emergency','Fun and shopping','Museums and culture','Parks and nature','Everyday','Getting around'];
 function drawPlan(fit){
   map.addLayer(ideaL);map.addLayer(airL);dayL.clearLayers();nearL.clearLayers();ideaL.clearLayers();showStations();
   $('dayTitle').textContent='Plan';
-  for(const p of ideas()){if(!shown(p))continue;
+  for(const p of ideas()){if(!shown(p)||isNope(p.id))continue;
     const used=onDays(p.id).length>0;
     L.marker([p.lat,p.lng],{icon:mk(p.cat,{used,fav:isFav(p.id)})}).bindTooltip(p.name,{direction:'top',offset:[0,-14]}).on('click',()=>openAt(p)).addTo(ideaL);
   }
@@ -663,7 +668,8 @@ function drawPlan(fit){
   const sm=h('select',{id:'f-show','aria-label':'Which spots to show'},...[['all','All spots'],['fav','Favorites only']].map(([v,t])=>h('option',{value:v,textContent:t,selected:v===showMode})));
   sm.addEventListener('change',()=>{showMode=sm.value;keep('tt-show',showMode);drawPlan(false)});
   const tb=h('button',{type:'button',className:'btn q','aria-expanded':String(typesOpen),textContent:'Types'+(hideT.length?' ('+hideT.length+' hidden)':''),on:{click:()=>{typesOpen=!typesOpen;drawPlan(false)}}});
-  ol.append(h('li',{className:'sortrow'},ss,sm,tb));
+  const sv=h('button',{type:'button',className:'btn q','aria-pressed':String(noSvc),textContent:noSvc?'Show services':'Hide services',on:{click:()=>{noSvc=!noSvc;keep('tt-nosvc',noSvc);drawPlan(false)}}});
+  ol.append(h('li',{className:'sortrow'},ss,sm,tb,sv));
   if(typesOpen){
     const setAll=v=>{hideT=v;keep('tt-hidet',hideT);drawPlan(false)};
     const box=h('li',{className:'typebox'},h('div',{className:'row'},h('button',{type:'button',className:'btn q',textContent:'Show all',on:{click:()=>setAll([])}}),h('button',{type:'button',className:'btn q',textContent:'Hide all',on:{click:()=>setAll(CATS.flatMap(([g,l])=>l.map(c=>c[0])).filter(k=>!['home','airport','station'].includes(k)))}})));
@@ -681,12 +687,12 @@ function drawPlan(fit){
     const key='list-'+g,open=!fold[key];
     ol.append(h('li',{className:'rgrp'},h('button',{type:'button','aria-expanded':String(open),on:{click:()=>{fold[key]=open;keep('tt-fold',fold);drawPlan(false)}}},g+' ('+by[g].length+')')));
     if(!open)continue;
-    for(const p of by[g].sort(cmp)){
+    for(const p of by[g].sort(cmp).sort((a,b)=>isNope(a.id)-isNope(b.id))){
       const on=onDays(p.id),km1=dist(p);
-      const sub=on.length?'On '+on.map(s=>short(s.day)).join(', '):(CAT[p.cat]||CAT.other).label;
-      ol.append(h('li',{className:'stop'},ico(p.cat,on.length>0),h('div',null,
+      const nx=isNope(p.id),sub=nx?'Crossed off':on.length?'On '+on.map(s=>short(s.day)).join(', '):(CAT[p.cat]||CAT.other).label;
+      ol.append(h('li',{className:'stop'+(nx?' dis':'')},ico(p.cat,on.length>0),h('div',null,
         h('button',{className:'name',type:'button',textContent:p.name,on:{click:()=>{map.setView([p.lat,p.lng],Math.max(map.getZoom(),14));openAt(p)}}}),
-        h('div',{className:'t',textContent:sub+(listSort==='near'||listSort==='far'?' · '+(km1<10?km1.toFixed(1):Math.round(km1))+' km':'')})),heartBtn(p.id,()=>drawPlan(false))));
+        h('div',{className:'t',textContent:sub+(listSort==='near'||listSort==='far'?' · '+(km1<10?km1.toFixed(1):Math.round(km1))+' km':'')})),nopeBtn(p.id,()=>drawPlan(false)),heartBtn(p.id,()=>drawPlan(false))));
     }
   }
   if(fit)map.setView([35.64,139.74],11);
@@ -952,7 +958,7 @@ draw(true);setStatus(Object.keys(stops).length?(SYNC_URL?'Saved':'Saved on this 
 if(SYNC_URL&&window.EventSource){
   const base=SYNC_URL.replace(/\/+$/,'')+'/tokyo',KEYS=Object.keys(SHARED),enc=k=>k.slice(3),note=$('syncNote');
   let pending=load('tt-pending',{}),last={},remote={},queued=false,timer=null,ok=null,first=true;
-  const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:k==='tt-arrive'?arriveT:favs;
+  const cur=k=>k==='tt-stops2'?stops:k==='tt-ideas'?custom:k==='tt-hidden'?hidden:k==='tt-types'?types:k==='tt-arrive'?arriveT:k==='tt-nope'?nopes:favs;
   const keepP=()=>{try{localStorage.setItem('tt-pending',JSON.stringify(pending))}catch(e){}};
   const net=v=>{if(v===ok)return;ok=v;note.textContent=v?'Your plan is shared and updates live.':'Offline. Changes save on this phone and share when you’re back online.'};
   const flush=()=>{timer=null;const ks=Object.keys(pending);if(!ks.length)return;const body={};for(const k of ks)body[enc(k)]=JSON.stringify(cur(k));
@@ -964,7 +970,7 @@ if(SYNC_URL&&window.EventSource){
   const apply=()=>{if(popOpen()){queued=true;return}let ch=false;
     for(const k of KEYS){if(pending[k])continue;const v=remote[enc(k)];if(typeof v!=='string'||v===last[k])continue;let o;try{o=JSON.parse(v)}catch(e){continue}
       last[k]=v;if(v===JSON.stringify(cur(k)))continue;ch=true;try{localStorage.setItem(k,v)}catch(e){}
-      if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else if(k==='tt-arrive')setArrive(o);else favs=o}
+      if(k==='tt-stops2')stops=o;else if(k==='tt-ideas')custom=o;else if(k==='tt-hidden')hidden=o;else if(k==='tt-types')types=o;else if(k==='tt-arrive')setArrive(o);else if(k==='tt-nope')nopes=o;else favs=o}
     if(ch){draw();setStatus('Updated from the shared plan')}};
   map.on('popupclose',()=>{if(queued){queued=false;setTimeout(apply,0)}});
   document.addEventListener('ttedit',()=>{if(queued){queued=false;setTimeout(apply,0)}});
