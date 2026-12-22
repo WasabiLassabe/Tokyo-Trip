@@ -16,6 +16,7 @@ header{padding:12px max(16px,env(safe-area-inset-left,0px)) 0;border-bottom:1px 
 .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:800;flex:1 1 auto}
 .fx{position:relative;flex:none}
+.gbtn{display:inline-flex;align-items:center;font-weight:700;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none;box-sizing:border-box}
 .fx>button{font:inherit;font-weight:700;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);cursor:pointer}
 .fxbox{position:absolute;z-index:1100;right:0;top:100%;margin-top:4px;width:min(280px,calc(100vw - 32px));padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgb(0 0 0/.18);display:grid;gap:8px}
 .fxbox[hidden]{display:none}
@@ -197,6 +198,7 @@ button.fav{flex:none;margin-left:auto;font-size:22px;line-height:1;min-width:44p
 <header>
 <div class="top">
 <h1>Tokyo trip</h1>
+<a class="gbtn" id="guideBtn" href="guide.html" target="_blank" rel="noopener">Guide</a>
 <div class="fx"><button type="button" id="fxBtn" aria-expanded="false" aria-controls="fxBox">$ ⇄ ¥</button>
 <div class="fxbox" id="fxBox" hidden>
 <label>USD <input id="fxUsd" type="text" inputmode="decimal" placeholder="0" aria-label="US dollars"></label>
