@@ -69,6 +69,7 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0;font-weight:800;flex
 .qk-top button{font:inherit;font-size:18px;line-height:1;background:none;border:0;color:var(--ink);width:32px;height:32px;margin:-6px -6px -6px 0;cursor:pointer}
 .qkey ul{list-style:none;margin:0;padding:0}
 .qkey li{display:flex;align-items:center;gap:6px;padding:2px 0;line-height:1.2}
+li[data-ft]{cursor:pointer}li[data-ft].off{opacity:.4;text-decoration:line-through}
 .qkey .mk{border-width:1.5px}
 .lg-key{margin:10px 0 4px;width:100%}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -661,7 +662,7 @@ let shutAt=0;map.on('popupclose',()=>{shutAt=Date.now()});
 map.on('click',e=>{if(Date.now()-shutAt<400||day!=='plan')return;openAt({kind:'new',lat:+e.latlng.lat.toFixed(5),lng:+e.latlng.lng.toFixed(5)})});
 map.on('moveend',showStations);
 function showStations(){
-  if(!(day==='plan'&&map.getZoom()>=14)){map.removeLayer(stL);return}
+  if(!(day==='plan'&&map.getZoom()>=14)||hideT.includes('station')){map.removeLayer(stL);return}
   const b=map.getBounds().pad(0.3);stL.clearLayers();
   for(const s of stations)if(b.contains([s.lat,s.lng]))L.marker([s.lat,s.lng],{icon:mk('station',{size:24,cls:'st'})}).bindTooltip(s.name+' Station',{direction:'top',offset:[0,-10]}).on('click',()=>openAt(s)).addTo(stL);
   map.addLayer(stL)}
@@ -688,7 +689,8 @@ function nopeBtn(id,redraw){const b=h('button',{type:'button',className:'nope','
   b.addEventListener('click',e=>{e.stopPropagation();nopes=isNope(id)?nopes.filter(x=>x!==id):[...nopes,id];keep('tt-nope',nopes);if(isNope(id)&&isFav(id)){favs=favs.filter(x=>x!==id);keep('tt-favs',favs)}paint();if(redraw)redraw()});return b}
 const LIST_ORDER=['Food and drink','Emergency','Fun and shopping','Museums and culture','Parks and nature','Everyday','Getting around'];
 function drawPlan(fit){
-  map.addLayer(ideaL);map.addLayer(airL);dayL.clearLayers();nearL.clearLayers();ideaL.clearLayers();showStations();
+  paintFt();
+  map.addLayer(ideaL);if(hideT.includes('airport'))map.removeLayer(airL);else map.addLayer(airL);dayL.clearLayers();nearL.clearLayers();ideaL.clearLayers();showStations();
   $('dayTitle').textContent='Plan';
   for(const p of ideas()){if(!shown(p)||isNope(p.id))continue;
     const used=onDays(p.id).length>0;
@@ -738,7 +740,7 @@ function drawDay(fit){
   const list=ofDay(day);dayL.clearLayers();nearL.clearLayers();
   const pts=[HOME,...list];
   const seen=new Set();
-  for(const p of pts){if(p.ref&&p.ref.startsWith('st'))continue;const s=nearest(p);if(!s||seen.has(s.id)||km(p,s)>3)continue;seen.add(s.id);
+  for(const p of pts){if(hideT.includes('station'))break;if(p.ref&&p.ref.startsWith('st'))continue;const s=nearest(p);if(!s||seen.has(s.id)||km(p,s)>3)continue;seen.add(s.id);
     L.marker([s.lat,s.lng],{icon:mk('station',{size:26,cls:'st'})}).bindTooltip(s.name+' Station',{permanent:true,interactive:true,direction:'right',offset:[12,0],className:'stlabel'}).on('click',()=>openAt(s)).addTo(nearL)}
   const route=list[0]&&list[0].arrive?[]:[HOME];for(const s of list){route.push(s);if(s.home)route.push(HOME)}
   if(list.length){if(pathsOn)drawPaths(route,dayL);else{const ac=css('--acc')||'#e3437a';for(let i=1;i<route.length;i++){const a=route[i-1],b=route[i];if(km(a,b)*1.3<1.5)walkLine(a,b,dayL,ac);else L.polyline([[a.lat,a.lng],[b.lat,b.lng]],{color:ac,weight:3,dashArray:'6 8',interactive:false}).addTo(dayL)}}}
@@ -933,6 +935,10 @@ function drawHist(){
 }
 
 // legend
+function flipType(c){hideT=hideT.includes(c)?hideT.filter(x=>x!==c):[...hideT,c];keep('tt-hidet',hideT);draw();paintFt()}
+function ftItem(c,...kids){const li=h('li',{tabindex:'0',role:'button'},...kids);if(c==='home')return h('li',null,...kids);li.dataset.ft=c;li.setAttribute('aria-pressed',String(!hideT.includes(c)));if(hideT.includes(c))li.classList.add('off');
+  li.addEventListener('click',()=>flipType(c));li.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipType(c)}});return li}
+function paintFt(){for(const li of document.querySelectorAll('li[data-ft]')){const off=hideT.includes(li.dataset.ft);li.classList.toggle('off',off);li.setAttribute('aria-pressed',String(!off))}}
 const chip=(cat,size,extra)=>{const c=CAT[cat]||CAT.other;const e=h('span',{className:'mk sm'});e.style.setProperty('--c',c.color);e.style.setProperty('--s',size+'px');e.innerHTML=glyph(c)+(extra||'');return e};
 let fold=load('tt-fold',{}),keyOn=load('tt-key',true),keyEl=null,keyBtn=null;
 const sheet=h('div',{className:'sheet',id:'lg-panel',hidden:true,role:'dialog','aria-label':'Legend'});
@@ -944,7 +950,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)legen
   const body=h('div',{className:'sh-body'});
   for(const[g,l]of CATS){
     const items=[...l].sort((a,b)=>a[1].localeCompare(b[1]));
-    const ul=h('ul',null,...items.map(([id])=>h('li',null,chip(id,26),CAT[id].label)));
+    const ul=h('ul',null,...items.map(([id])=>ftItem(id,chip(id,26),CAT[id].label)));
     const d=h('details',{open:!fold[g]},h('summary',null,g+' ('+items.length+')'),ul);
     d.addEventListener('toggle',()=>{fold[g]=!d.open;keep('tt-fold',fold)});
     body.append(d)}
@@ -972,7 +978,7 @@ function drawKey(){
   else{cats.add('station');for(const s of ofDay(day))cats.add(catOf(s))}
   const order=CATS.flatMap(([g,l])=>l.map(c=>c[0]));
   keyEl.replaceChildren(h('div',{className:'qk-top'},h('span',null,'Key'),h('button',{type:'button','aria-label':'Close key',textContent:'×',on:{click:()=>{keyOn=false;keep('tt-key',false);drawKey()}}})),
-    h('ul',null,...order.filter(c=>cats.has(c)).map(c=>h('li',null,chip(c,20),CAT[c].label))));
+    h('ul',null,...order.filter(c=>cats.has(c)||hideT.includes(c)).map(c=>ftItem(c,chip(c,20),CAT[c].label))));
 }
 map.on('zoomend',()=>{if(day==='plan')drawKey()});
 
