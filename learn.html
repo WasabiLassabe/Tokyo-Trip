@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japanese practice</title>
+<meta name="claude:search" content="A phone-friendly Japanese practice page with over 200 starter words and phrases for travellers: greetings, numbers, getting around, time, describing words, verbs, food, places and everyday items. Each word shows Japanese script, romaji and English with a picture, and can be read aloud. Practice with flashcards, a multiple choice quiz, a listening quiz, picture matching and a searchable word list with usage tips; words you miss go into a review set, and progress is kept on the device. Like a small vocabulary flashcard app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14161f);
+--ink:light-dark(#1b1b22,#f1f0ec);
+--soft:light-dark(#5d6070,#a9abb8);
+--card:light-dark(#f4f2ee,#1f2230);
+--line:light-dark(#e2dfd8,#333748);
+--red:light-dark(#d7381e,#ff6a4d);
+--indigo:light-dark(#24356b,#8fa4e8);
+--band:light-dark(#24356b,#1b2547);
+--ok:light-dark(#1f8a4c,#4fd08a);
+--bad:light-dark(#c62828,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:14px 16px 0}
+.wrap{max-width:640px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:800;flex:1}
+h1 span{color:#ff8a6e;margin-inline-start:6px}
+.known{font-size:14px;opacity:.9;white-space:nowrap}
+.bar{height:6px;background:rgba(255,255,255,.18);border-radius:3px;margin:10px 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff8a6e;width:0;transition:width .3s}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs button{padding:12px 2px;font-size:15px;font-weight:700;color:rgba(255,255,255,.7);border-bottom:4px solid transparent;min-height:44px}
+.tabs button[aria-selected=true]{color:#fff;border-color:#ff8a6e}
+.groups{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none}
+.groups::-webkit-scrollbar{display:none}
+.groups button{flex:none;padding:8px 14px;border-radius:999px;border:2px solid var(--line);font-size:15px;min-height:40px}
+.groups button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{margin:8px 16px 0;font-size:14px;color:var(--soft)}
+main{padding:10px 16px 28px}
+.count{font-size:14px;color:var(--soft);text-align:center;margin:4px 0 8px}
+.card{background:var(--card);border-radius:22px;padding:22px 18px;text-align:center;position:relative;min-height:330px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%}
+.pic{font-size:88px;line-height:1.1}
+.jp{font-size:40px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.kana{font-size:20px;color:var(--soft)}
+.ro{font-size:24px;font-weight:700;color:var(--red)}
+.en{font-size:20px}
+.hint{font-size:14px;color:var(--soft);margin-top:8px}
+.say{position:absolute;top:12px;right:12px;width:48px;height:48px;border-radius:50%;background:var(--bg);display:grid;place-items:center;color:var(--indigo)}
+.say svg{width:24px;height:24px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.btn{min-height:52px;border-radius:14px;font-weight:700;font-size:17px;padding:10px;border:2px solid var(--line)}
+.btn.go{background:var(--red);border-color:var(--red);color:#fff}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.nav .count{margin:0}
+.arrow{width:48px;height:44px;border-radius:12px;border:2px solid var(--line);font-size:26px;line-height:1;font-weight:700}
+button:disabled{opacity:.35;cursor:default}
+.row.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.num{font-weight:800;color:var(--indigo);font-size:56px;line-height:1.1;font-family:inherit}
+.tile .num{font-size:24px}
+.choices{display:grid;gap:10px;margin-top:12px}
+.choice{min-height:56px;border-radius:14px;border:2px solid var(--line);padding:10px 14px;text-align:start;font-size:18px;display:flex;flex-direction:column}
+.choice small{font-size:14px;color:var(--soft)}
+.choice.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.choice.wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.qcard{min-height:230px}
+.qcard .jp{font-size:36px}
+.score{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);margin:4px 2px 8px}
+.match{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+.col{display:grid;gap:10px}
+.tile{min-height:72px;border-radius:16px;background:var(--card);border:3px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px;text-align:center}
+.tile.p{font-size:42px}
+.tile .tj{font-size:21px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.tile .tr{font-size:13px;color:var(--soft)}
+.tile.sel{border-color:var(--indigo)}
+.tile.done{opacity:.28;border-color:var(--ok);pointer-events:none}
+.tile.miss{border-color:var(--bad);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.end{text-align:center;margin-top:16px}
+.end p{font-size:18px;margin:0 0 10px}
+footer{text-align:center;padding:0 16px 28px}
+footer button{color:var(--soft);font-size:14px;text-decoration:underline;min-height:44px;padding:0 10px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
+.dlg[hidden]{display:none}
+.dlg>div{background:var(--bg);border-radius:18px;padding:20px;max-width:360px;width:100%;max-height:90vh;overflow:auto}
+.dlg p{margin:0 0 6px;font-size:17px}
+.gear{width:44px;height:44px;display:grid;place-items:center;color:#fff;border-radius:50%}
+.gear svg{width:24px;height:24px}
+.tip{font-size:15px;color:var(--soft);max-width:30em;margin-top:6px}
+.en.big{font-size:26px;font-weight:700}
+.empty{text-align:center;color:var(--soft);padding:40px 10px}
+.play{width:120px;height:120px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center}
+.play svg{width:56px;height:56px}
+.choice{flex-direction:row;align-items:center;gap:12px}
+.choice>span:not(.key){display:flex;flex-direction:column}
+.choice .key{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);font-size:13px;display:grid;place-items:center;color:var(--soft)}
+.cp{font-size:24px;margin-inline-end:4px}
+.choice>span:has(.cp){flex-direction:row;align-items:center}
+@media (hover:none){.choice .key{display:none}}
+#search{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+#search:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.seg button{min-height:44px;border-radius:12px;border:2px solid var(--line);font-weight:700}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.wrow{flex:1;display:flex;align-items:center;gap:12px;padding:10px 4px;text-align:start;min-height:56px}
+.wp{flex:none;width:44px;font-size:30px;text-align:center}
+.wp .num{font-size:17px}
+.wt{display:flex;flex-direction:column}
+.wj{font-size:19px;font-weight:800}
+.wk{font-size:14px;color:var(--soft)}
+.we{font-size:15px}
+.we b{color:var(--red);font-weight:700}
+.wtip{font-size:13px;color:var(--soft)}
+.star{flex:none;width:44px;height:44px;font-size:22px;color:var(--line)}
+.star[aria-pressed=true]{color:#f2a900}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:17px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--red)}
+.keys{font-size:14px;color:var(--soft);margin:14px 0 0}
+.keys b{color:var(--ink)}
+@media (hover:none){.keys{display:none}}
+.dlg h2{margin:0 0 6px;font-size:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="top"><h1>Japanese<span>日本語</span></h1><div class="known" id="known"></div><button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="bar"><i id="barfill"></i></div>
+  <div class="tabs" role="tablist">
+   <button role="tab" data-mode="cards" aria-selected="true">Cards</button>
+   <button role="tab" data-mode="quiz" aria-selected="false">Quiz</button>
+   <button role="tab" data-mode="listen" aria-selected="false">Listen</button>
+   <button role="tab" data-mode="match" aria-selected="false">Match</button>
+   <button role="tab" data-mode="words" aria-selected="false">Words</button>
+  </div>
+ </div>
+</header>
+<div class="wrap">
+ <div class="groups" id="groups"></div>
+ <p class="note" id="voiceNote" hidden>No Japanese voice here. Open this page in Chrome to hear words.</p>
+ <main id="stage"></main>
+ <footer><button id="reset">Reset progress</button></footer>
+</div>
+<div class="dlg" id="setDlg" hidden><div role="dialog" aria-labelledby="setTitle">
+ <h2 id="setTitle">Settings</h2>
+ <label class="sw">Show romaji<input type="checkbox" id="set-ro"></label>
+ <label class="sw">English first on cards<input type="checkbox" id="set-en"></label>
+ <label class="sw">Slower voice<input type="checkbox" id="set-slow"></label>
+ <p class="keys"><b>Keys:</b> Space flips · ← → move · 1 Still learning · 2 Know it · in quizzes 1–4 answer, R try again, Enter next · S hears it · / searches words</p>
+ <div class="row" style="grid-template-columns:1fr"><button class="btn go" id="setClose">Done</button></div>
+</div></div>
+<div class="dlg" id="dlg" hidden><div>
+ <p>Clear all saved progress?</p>
+ <div class="row"><button class="btn" id="no">Cancel</button><button class="btn go" id="yes">Clear</button></div>
+</div></div>
+
+<script>
+{
+// [group, display, kana (spoken), romaji, english, picture]
+const RAW = [
+["phrases","こんにちは","こんにちは","konnichiwa","Hello","👋"],
+["phrases","おはようございます","おはようございます","ohayō gozaimasu","Good morning","🌅"],
+["phrases","こんばんは","こんばんは","konbanwa","Good evening","🌙"],
+["phrases","ありがとうございます","ありがとうございます","arigatō gozaimasu","Thank you","🙏"],
+["phrases","すみません","すみません","sumimasen","Excuse me / Sorry","🙇"],
+["phrases","はい","はい","hai","Yes","⭕"],
+["phrases","いいえ","いいえ","iie","No","❌"],
+["phrases","お願いします","おねがいします","onegai shimasu","Please","🤲"],
+["phrases","いただきます","いただきます","itadakimasu","Said before eating","🍽️🙏"],
+["phrases","ごちそうさまでした","ごちそうさまでした","gochisōsama deshita","Thanks for the meal (after eating)","😋"],
+["phrases","いくらですか？","いくらですか","ikura desu ka?","How much is it?","🏷️"],
+["phrases","トイレはどこですか？","トイレはどこですか","toire wa doko desu ka?","Where is the toilet?","🚻"],
+["phrases","わかりません","わかりません","wakarimasen","I don't understand","🤷"],
+["numbers","一","いち","ichi","One","1️⃣"],
+["numbers","二","に","ni","Two","2️⃣"],
+["numbers","三","さん","san","Three","3️⃣"],
+["numbers","四","よん","yon","Four","4️⃣"],
+["numbers","五","ご","go","Five","5️⃣"],
+["numbers","六","ろく","roku","Six","6️⃣"],
+["numbers","七","なな","nana","Seven","7️⃣"],
+["numbers","八","はち","hachi","Eight","8️⃣"],
+["numbers","九","きゅう","kyū","Nine","9️⃣"],
+["numbers","十","じゅう","jū","Ten","🔟"],
+["food","寿司","すし","sushi","Sushi","🍣"],
+["food","ラーメン","ラーメン","rāmen","Ramen","🍜"],
+["food","ご飯","ごはん","gohan","Rice / meal","🍚"],
+["food","おにぎり","おにぎり","onigiri","Rice ball","🍙"],
+["food","お弁当","おべんとう","obentō","Boxed lunch","🍱"],
+["food","天ぷら","てんぷら","tempura","Tempura","🍤"],
+["food","魚","さかな","sakana","Fish","🐟"],
+["food","肉","にく","niku","Meat","🥩"],
+["food","卵","たまご","tamago","Egg","🥚"],
+["food","水","みず","mizu","Water","💧"],
+["food","お茶","おちゃ","ocha","Green tea","🍵"],
+["food","コーヒー","コーヒー","kōhī","Coffee","☕"],
+["food","ビール","ビール","bīru","Beer","🍺"],
+["places","駅","えき","eki","Station","🚉"],
+["places","空港","くうこう","kūkō","Airport","✈️"],
+["places","ホテル","ホテル","hoteru","Hotel","🏨"],
+["places","コンビニ","コンビニ","konbini","Convenience store","🏪"],
+["places","レストラン","レストラン","resutoran","Restaurant","🍴"],
+["places","病院","びょういん","byōin","Hospital","🏥"],
+["places","交番","こうばん","kōban","Police box","👮"],
+["places","神社","じんじゃ","jinja","Shrine","⛩️"],
+["places","お寺","おてら","otera","Temple","🛕"],
+["places","公園","こうえん","kōen","Park","🌳"],
+["places","温泉","おんせん","onsen","Hot spring","♨️"],
+["places","出口","でぐち","deguchi","Exit","🚪"],
+["items","傘","かさ","kasa","Umbrella","☂️"],
+["items","鍵","かぎ","kagi","Key","🔑"],
+["items","財布","さいふ","saifu","Wallet","👛"],
+["items","お金","おかね","okane","Money","💴"],
+["items","携帯","けいたい","keitai","Cell phone","📱"],
+["items","切符","きっぷ","kippu","Ticket","🎫"],
+["items","地図","ちず","chizu","Map","🗺️"],
+["items","時計","とけい","tokei","Watch / clock","⌚"],
+["items","靴","くつ","kutsu","Shoes","👟"],
+["items","かばん","かばん","kaban","Bag","👜"],
+["items","薬","くすり","kusuri","Medicine","💊"],
+["items","眼鏡","めがね","megane","Glasses","👓"],
+["phrases","はじめまして","はじめまして","hajimemashite","Nice to meet you","🤝"],
+["phrases","おやすみなさい","おやすみなさい","oyasuminasai","Good night","😴"],
+["phrases","大丈夫です","だいじょうぶです","daijōbu desu","I'm OK / No problem","👌"],
+["phrases","これをください","これをください","kore o kudasai","This one, please","👉"],
+["phrases","お会計お願いします","おかいけいおねがいします","okaikei onegai shimasu","The check, please","🧾"],
+["phrases","カードで払えますか？","カードではらえますか","kādo de haraemasu ka?","Can I pay by card?","💳"],
+["phrases","英語を話せますか？","えいごをはなせますか","eigo o hanasemasu ka?","Do you speak English?","🗣️"],
+["phrases","駅はどこですか？","えきはどこですか","eki wa doko desu ka?","Where is the station?","🧭"],
+["phrases","ちょっと待ってください","ちょっとまってください","chotto matte kudasai","Please wait a moment","✋"],
+["phrases","もう一度お願いします","もういちどおねがいします","mō ichido onegai shimasu","One more time, please","🔁"],
+["phrases","写真を撮ってもいいですか？","しゃしんをとってもいいですか","shashin o totte mo ii desu ka?","May I take a photo?","📸"],
+["phrases","おいしい！","おいしい","oishii!","Delicious!","🤤"],
+["phrases","すごい！","すごい","sugoi!","Amazing!","🤩"],
+["phrases","乾杯！","かんぱい","kanpai!","Cheers!","🥂"],
+["numbers","ゼロ","ゼロ","zero","Zero","0"],
+["numbers","十一","じゅういち","jūichi","Eleven","11"],
+["numbers","二十","にじゅう","nijū","Twenty","20"],
+["numbers","五十","ごじゅう","gojū","Fifty","50"],
+["numbers","百","ひゃく","hyaku","One hundred","100"],
+["numbers","三百","さんびゃく","sanbyaku","Three hundred","300"],
+["numbers","五百","ごひゃく","gohyaku","Five hundred","500"],
+["numbers","千","せん","sen","One thousand","1,000"],
+["numbers","三千","さんぜん","sanzen","Three thousand","3,000"],
+["numbers","一万","いちまん","ichiman","Ten thousand","10,000"],
+["food","カレー","カレー","karē","Curry rice","🍛"],
+["food","餃子","ぎょうざ","gyōza","Dumplings","🥟"],
+["food","唐揚げ","からあげ","karaage","Fried chicken","🍗"],
+["food","おでん","おでん","oden","Oden (simmered hot pot)","🍢"],
+["food","団子","だんご","dango","Sweet rice dumplings","🍡"],
+["food","せんべい","せんべい","senbei","Rice cracker","🍘"],
+["food","パン","パン","pan","Bread","🍞"],
+["food","アイス","アイス","aisu","Ice cream","🍦"],
+["food","りんご","りんご","ringo","Apple","🍎"],
+["food","牛乳","ぎゅうにゅう","gyūnyū","Milk","🥛"],
+["food","お酒","おさけ","osake","Alcohol / sake","🍶"],
+["places","トイレ","トイレ","toire","Toilet","🚽"],
+["places","銀行","ぎんこう","ginkō","Bank","🏦"],
+["places","郵便局","ゆうびんきょく","yūbinkyoku","Post office","🏣"],
+["places","デパート","デパート","depāto","Department store","🏬"],
+["places","居酒屋","いざかや","izakaya","Japanese pub","🏮"],
+["places","映画館","えいがかん","eigakan","Movie theater","🎬"],
+["places","美術館","びじゅつかん","bijutsukan","Art museum","🖼️"],
+["places","城","しろ","shiro","Castle","🏯"],
+["places","学校","がっこう","gakkō","School","🏫"],
+["places","バス停","バスてい","basutei","Bus stop","🚏"],
+["places","海","うみ","umi","Sea","🌊"],
+["places","山","やま","yama","Mountain","⛰️"],
+["items","箸","はし","hashi","Chopsticks","🥢"],
+["items","帽子","ぼうし","bōshi","Hat","🧢"],
+["items","服","ふく","fuku","Clothes","👕"],
+["items","本","ほん","hon","Book","📕"],
+["items","ペン","ペン","pen","Pen","🖊️"],
+["items","パスポート","パスポート","pasupōto","Passport","🛂"],
+["items","電池","でんち","denchi","Battery","🔋"],
+["items","充電器","じゅうでんき","jūdenki","Charger","🔌"],
+["items","歯ブラシ","はブラシ","haburashi","Toothbrush","🪥"],
+["items","ティッシュ","ティッシュ","tisshu","Tissues","🧻"],
+["items","袋","ふくろ","fukuro","Shopping bag","🛍️"],
+["items","ゴミ箱","ごみばこ","gomibako","Trash can","🗑️"],
+["phrases","ごめんなさい","ごめんなさい","gomen nasai","I'm sorry","😔"],
+["phrases","どういたしまして","どういたしまして","dō itashimashite","You're welcome","😊"],
+["phrases","いらっしゃいませ","いらっしゃいませ","irasshaimase","Welcome (said by shop staff)","🛎️"],
+["phrases","何ですか？","なんですか","nan desu ka?","What is it?","❓"],
+["phrases","助けて！","たすけて","tasukete!","Help!","🆘"],
+["phrases","日本語が少し話せます","にほんごがすこしはなせます","nihongo ga sukoshi hanasemasu","I speak a little Japanese","🇯🇵"],
+["phrases","袋はいりません","ふくろはいりません","fukuro wa irimasen","I don't need a bag","🙅"],
+["numbers","十五","じゅうご","jūgo","Fifteen","15"],
+["numbers","四十","よんじゅう","yonjū","Forty","40"],
+["numbers","六百","ろっぴゃく","roppyaku","Six hundred","600"],
+["numbers","八百","はっぴゃく","happyaku","Eight hundred","800"],
+["numbers","八千","はっせん","hassen","Eight thousand","8,000"],
+["numbers","十万","じゅうまん","jūman","One hundred thousand","100,000"],
+["numbers","円","えん","en","Yen","=¥"],
+["numbers","一つ","ひとつ","hitotsu","One (thing, when ordering)","=×1"],
+["numbers","二つ","ふたつ","futatsu","Two (things)","=×2"],
+["numbers","三つ","みっつ","mittsu","Three (things)","=×3"],
+["food","野菜","やさい","yasai","Vegetables","🥬"],
+["food","果物","くだもの","kudamono","Fruit","🍇"],
+["food","ジュース","ジュース","jūsu","Juice","🧃"],
+["food","塩","しお","shio","Salt","🧂"],
+["food","エビ","エビ","ebi","Shrimp","🦐"],
+["food","牛肉","ぎゅうにく","gyūniku","Beef","🐄"],
+["food","豚肉","ぶたにく","butaniku","Pork","🐖"],
+["food","鶏肉","とりにく","toriniku","Chicken","🐓"],
+["food","お菓子","おかし","okashi","Snacks / sweets","🍬"],
+["food","味噌汁","みそしる","misoshiru","Miso soup","🥣"],
+["places","部屋","へや","heya","Room","🛏️"],
+["places","階段","かいだん","kaidan","Stairs","🪜"],
+["places","エレベーター","エレベーター","erebētā","Elevator","🛗"],
+["places","薬局","やっきょく","yakkyoku","Pharmacy","⚕️"],
+["places","本屋","ほんや","hon'ya","Bookstore","📚"],
+["places","ゲームセンター","ゲームセンター","gēmu sentā","Arcade","🕹️"],
+["places","カラオケ","カラオケ","karaoke","Karaoke","🎤"],
+["places","水族館","すいぞくかん","suizokukan","Aquarium","🐠"],
+["places","遊園地","ゆうえんち","yūenchi","Amusement park","🎡"],
+["items","荷物","にもつ","nimotsu","Luggage","🧳"],
+["items","コート","コート","kōto","Coat","🧥"],
+["items","手袋","てぶくろ","tebukuro","Gloves","🧤"],
+["items","マスク","マスク","masuku","Face mask","😷"],
+["items","石鹸","せっけん","sekken","Soap","🧼"],
+["items","手紙","てがみ","tegami","Letter","✉️"],
+["items","鉛筆","えんぴつ","enpitsu","Pencil","✏️"],
+["items","ノート","ノート","nōto","Notebook","📓"],
+["travel","電車","でんしゃ","densha","Train","🚃"],
+["travel","地下鉄","ちかてつ","chikatetsu","Subway","🚇"],
+["travel","新幹線","しんかんせん","shinkansen","Bullet train","🚄"],
+["travel","バス","バス","basu","Bus","🚌"],
+["travel","タクシー","タクシー","takushī","Taxi","🚕"],
+["travel","飛行機","ひこうき","hikōki","Airplane","🛫"],
+["travel","自転車","じてんしゃ","jitensha","Bicycle","🚲"],
+["travel","船","ふね","fune","Boat / ferry","⛴️"],
+["travel","右","みぎ","migi","Right","➡️"],
+["travel","左","ひだり","hidari","Left","⬅️"],
+["travel","まっすぐ","まっすぐ","massugu","Straight ahead","⬆️"],
+["travel","ここ","ここ","koko","Here","📍"],
+["travel","信号","しんごう","shingō","Traffic light","🚦"],
+["travel","道","みち","michi","Road / street","🛣️"],
+["travel","乗り換え","のりかえ","norikae","Transfer (change trains)","🔀"],
+["time","今日","きょう","kyō","Today","📅"],
+["time","明日","あした","ashita","Tomorrow","⏭️"],
+["time","昨日","きのう","kinō","Yesterday","⏮️"],
+["time","今","いま","ima","Now","⏱️"],
+["time","朝","あさ","asa","Morning","🌄"],
+["time","昼","ひる","hiru","Noon / daytime","☀️"],
+["time","夜","よる","yoru","Night","🌃"],
+["time","何時ですか？","なんじですか","nanji desu ka?","What time is it?","🕰️"],
+["time","一時","いちじ","ichiji","One o'clock","🕐"],
+["time","三時半","さんじはん","sanji han","Half past three","🕞"],
+["time","週末","しゅうまつ","shūmatsu","Weekend","🎉"],
+["time","春","はる","haru","Spring","🌸"],
+["time","月曜日","げつようび","getsuyōbi","Monday","=Mon"],
+["time","火曜日","かようび","kayōbi","Tuesday","=Tue"],
+["time","水曜日","すいようび","suiyōbi","Wednesday","=Wed"],
+["time","木曜日","もくようび","mokuyōbi","Thursday","=Thu"],
+["time","金曜日","きんようび","kin'yōbi","Friday","=Fri"],
+["time","土曜日","どようび","doyōbi","Saturday","=Sat"],
+["time","日曜日","にちようび","nichiyōbi","Sunday","=Sun"],
+["describe","大きい","おおきい","ōkii","Big","🐘"],
+["describe","小さい","ちいさい","chiisai","Small","🐜"],
+["describe","高い","たかい","takai","Expensive / tall","💰"],
+["describe","安い","やすい","yasui","Cheap","🪙"],
+["describe","熱い","あつい","atsui","Hot","🔥"],
+["describe","冷たい","つめたい","tsumetai","Cold (to touch)","🧊"],
+["describe","寒い","さむい","samui","Cold (weather)","🥶"],
+["describe","辛い","からい","karai","Spicy","🌶️"],
+["describe","甘い","あまい","amai","Sweet","🍯"],
+["describe","いい","いい","ii","Good","👍"],
+["describe","悪い","わるい","warui","Bad","👎"],
+["describe","かわいい","かわいい","kawaii","Cute","🐱"],
+["describe","楽しい","たのしい","tanoshii","Fun","🎈"],
+["describe","赤","あか","aka","Red","🟥"],
+["describe","青","あお","ao","Blue","🟦"],
+["describe","白","しろ","shiro","White","⬜"],
+["describe","黒","くろ","kuro","Black","⬛"],
+["actions","食べます","たべます","tabemasu","Eat","🥄"],
+["actions","飲みます","のみます","nomimasu","Drink","🥤"],
+["actions","行きます","いきます","ikimasu","Go","🏃"],
+["actions","見ます","みます","mimasu","See / watch","👀"],
+["actions","買います","かいます","kaimasu","Buy","🛒"],
+["actions","歩きます","あるきます","arukimasu","Walk","🚶"],
+["actions","待ちます","まちます","machimasu","Wait","⏳"],
+["actions","分かります","わかります","wakarimasu","Understand","💡"],
+["actions","寝ます","ねます","nemasu","Sleep","🛌"],
+["actions","話します","はなします","hanashimasu","Speak","💬"],
+["actions","読みます","よみます","yomimasu","Read","📖"],
+["actions","書きます","かきます","kakimasu","Write","✍️"],
+["actions","遊びます","あそびます","asobimasu","Play","🎮"],
+["actions","休みます","やすみます","yasumimasu","Rest","🪑"],
+["actions","探しています","さがしています","sagashite imasu","I'm looking for","🔍"]
+];
+const WORDS = RAW.map(([g,jp,kana,ro,en,pic],i)=>({id:g+":"+kana,g,jp,kana,ro,en,pic}));
+const GROUPS = [["all","All"],["phrases","Phrases"],["numbers","Numbers"],["food","Food"],["places","Places"],["items","Items"],["travel","Getting around"],["time","Time"],["describe","Describing"],["actions","Actions"]];
+
+// usage tips, by romaji
+const TIPS = {
+"konnichiwa":"Use it from late morning until dark.",
+"ohayō gozaimasu":"Until about 10 or 11 AM. With friends, just ohayō.",
+"konbanwa":"Use it after dark.",
+"arigatō gozaimasu":"The polite thank you for staff and strangers. Friends say arigatō.",
+"sumimasen":"Also how you call a waiter, get past someone, or thank someone for their trouble.",
+"hai":"Also means \"I'm listening\", so it doesn't always mean yes.",
+"iie":"Sounds blunt. People often wave a hand in front of their face instead.",
+"onegai shimasu":"Say it after what you want: mizu, onegai shimasu (water, please).",
+"itadakimasu":"Said with palms together before eating, even when eating alone.",
+"gochisōsama deshita":"Say it to the staff on your way out of a restaurant.",
+"ikura desu ka?":"Point at the item as you ask. Staff may show the price on a calculator.",
+"toire wa doko desu ka?":"Swap toire for any place word, like eki (station).",
+"wakarimasen":"A polite way to say you're lost in the conversation.",
+"hajimemashite":"Only the first time you meet someone, often with a small bow.",
+"oyasuminasai":"Before bed, or when parting late at night.",
+"daijōbu desu":"Also a polite \"no thanks\", like when you're offered a bag.",
+"kore o kudasai":"Point at a menu photo or an item as you say it.",
+"okaikei onegai shimasu":"Or cross your index fingers into an X. You usually pay at the register by the door.",
+"kādo de haraemasu ka?":"Many small shops and food stalls take cash only.",
+"eigo o hanasemasu ka?":"Asking in Japanese first is appreciated, even if the answer is no.",
+"eki wa doko desu ka?":"Swap eki for any place word.",
+"chotto matte kudasai":"Handy when you need a moment to find your wallet or decide.",
+"mō ichido onegai shimasu":"For slower speech, say yukkuri onegai shimasu.",
+"shashin o totte mo ii desu ka?":"Many shops, shrines and exhibits don't allow photos. Ask first.",
+"oishii!":"Say it to the cook or staff. It's a big compliment.",
+"sugoi!":"Casual and very common, like \"wow!\"",
+"kanpai!":"Wait until everyone has a drink before the first sip.",
+"gomen nasai":"More personal than sumimasen. Use it for a real mistake.",
+"dō itashimashite":"Correct but formal. Many people just smile or say iie.",
+"irasshaimase":"Shop staff say it when you walk in. You don't need to answer.",
+"nan desu ka?":"Point at something you don't recognize, like a dish.",
+"tasukete!":"For emergencies. Police: 110. Ambulance and fire: 119.",
+"nihongo ga sukoshi hanasemasu":"Expect a big smile and \"jōzu!\" (you're good!).",
+"fukuro wa irimasen":"Stores charge a few yen for a bag."
+};
+WORDS.forEach(w => { w.tip = TIPS[w.ro] || ""; });
+
+// ---------- saved state ----------
+const KEY = "jp-practice-v1";
+let save = {mode:"cards", group:"all", w:{}, set:{ro:1, en:0, slow:0}};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.w) save = Object.assign(save, s, {set: Object.assign(save.set, s.set || {})}); } catch(e) {}
+if (!["cards","quiz","listen","match","words"].includes(save.mode)) save.mode = "cards";
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch(e) {} };
+const st = w => save.w[w.id] || (save.w[w.id] = {k:0, s:0, r:0, x:0}); // known, streak, right, wrong
+const peek = w => save.w[w.id] || {};
+const missed = w => { const s = peek(w); return !s.k && (s.x > 0 || s.l); };
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pool = () => save.group === "all" ? WORDS : save.group === "review" ? WORDS.filter(missed) : WORDS.filter(w => w.g === save.group);
+const showKana = w => w.kana !== w.jp.replace(/[？！]/g,"");
+const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const sayBtn = w => `<button class="say" data-say="${esc(w.id)}" aria-label="Hear it">${SPK}</button>`;
+const byId = id => WORDS.find(w => w.id === id);
+const pic = w => /^[\d,]+$/.test(w.pic) ? `<span class="num">${esc(w.pic)}</span>` : w.pic[0] === "=" ? `<span class="num">${esc(w.pic.slice(1))}</span>` : w.pic;
+const ro = w => save.set.ro ? `<div class="ro">${esc(w.ro)}</div>` : "";
+const tip = w => w.tip ? `<div class="tip">${esc(w.tip)}</div>` : "";
+const kanaLine = w => showKana(w) ? `<div class="kana" lang="ja">${esc(w.kana)}</div>` : "";
+const empty = () => `<p class="empty">${save.group === "review" ? "Nothing to review yet. Words you miss or mark Still learning show up here." : "No words here."}</p>`;
+
+// ---------- speech ----------
+let jaVoice = null;
+const synth = window.speechSynthesis;
+function pickVoice() {
+  if (!synth) return;
+  const vs = synth.getVoices();
+  jaVoice = vs.find(v => /^ja[-_]JP/i.test(v.lang)) || vs.find(v => /^ja/i.test(v.lang)) || null;
+  if (jaVoice || vs.length) $("voiceNote").hidden = !!jaVoice;
+}
+if (synth) { pickVoice(); synth.addEventListener?.("voiceschanged", pickVoice); setTimeout(() => { pickVoice(); if (!jaVoice) $("voiceNote").hidden = false; }, 2500); }
+else $("voiceNote").hidden = false;
+function speak(w) {
+  if (!synth || !w) return;
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(w.kana);
+    u.lang = "ja-JP"; if (jaVoice) u.voice = jaVoice; u.rate = save.set.slow ? 0.6 : 0.85;
+    synth.speak(u);
+  } catch(e) {}
+}
+
+// ---------- header ----------
+function drawKnown() {
+  const n = WORDS.filter(w => peek(w).k).length;
+  $("known").textContent = `Known ${n} / ${WORDS.length}`;
+  $("barfill").style.width = (n / WORDS.length * 100) + "%";
+}
+function drawGroups() {
+  const r = WORDS.filter(missed).length;
+  const gs = [GROUPS[0], ["review", `Review${r ? " " + r : ""}`], ...GROUPS.slice(1)];
+  $("groups").innerHTML = gs.map(([k,l]) => `<button data-g="${k}" aria-pressed="${save.group === k}">${l}</button>`).join("");
+}
+function drawTabs() {
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.mode === save.mode));
+}
+
+// ---------- flashcards ----------
+let deck = [], pos = 0, flipped = false;
+function newDeck() {
+  const p = pool();
+  deck = shuffle(p.filter(w => !peek(w).k)).concat(shuffle(p.filter(w => peek(w).k)));
+  pos = 0; flipped = false;
+}
+function drawCards() {
+  if (!deck.length) newDeck();
+  if (!deck.length) { $("stage").innerHTML = empty(); return; }
+  const w = deck[pos], en = save.set.en;
+  const front = en
+    ? `<div class="pic">${pic(w)}</div><div class="en big">${esc(w.en)}</div>`
+    : `<div class="pic">${pic(w)}</div><div class="jp" lang="ja">${esc(w.jp)}</div>${kanaLine(w)}`;
+  const back = en
+    ? `<div class="jp" lang="ja">${esc(w.jp)}</div>${kanaLine(w)}${ro(w)}${tip(w)}`
+    : `${ro(w)}<div class="en">${esc(w.en)}</div>${tip(w)}`;
+  $("stage").innerHTML = `
+    <div class="nav"><button class="arrow" data-act="cback" aria-label="Previous card" ${pos ? "" : "disabled"}>‹</button><div class="count">${pos + 1} / ${deck.length}${peek(w).k ? " · known" : ""}</div><button class="arrow" data-act="cnext" aria-label="Next card">›</button></div>
+    <div class="card" id="flip" role="button" tabindex="0" aria-label="Flip card">
+      ${en && !flipped ? "" : sayBtn(w)}
+      ${front}
+      ${flipped ? back : `<div class="hint">Tap to flip</div>`}
+    </div>
+    <div class="row">
+      <button class="btn" data-act="learning">Still learning</button>
+      <button class="btn go" data-act="know">Know it</button>
+    </div>`;
+}
+function cardMove(d) {
+  if (!deck.length) return;
+  pos = Math.max(0, pos + d); flipped = false;
+  if (pos >= deck.length) newDeck();
+  drawCards();
+}
+function cardFlip() {
+  if (!deck.length) return;
+  flipped = !flipped; drawCards();
+  if (flipped || !save.set.en) speak(deck[pos]);
+}
+function cardStep(known) {
+  if (!deck.length) return;
+  const w = deck[pos], s = st(w);
+  if (known) { s.k = 1; s.l = 0; } else { s.k = 0; s.s = 0; s.l = 1; }
+  persist(); drawKnown(); drawGroups();
+  pos++; flipped = false;
+  if (pos >= deck.length) newDeck();
+  drawCards();
+}
+
+// ---------- quiz and listening quiz ----------
+const fresh = () => ({q:null, h:[], i:-1, r:0, n:0});
+const QS = {quiz: fresh(), listen: fresh()};
+function pickWeighted(p) {
+  const weights = p.map(w => { const s = peek(w); return s.k ? 1 : 3 + Math.min(s.x || 0, 3); });
+  let t = weights.reduce((a,b) => a + b, 0) * Math.random();
+  for (let i = 0; i < p.length; i++) { t -= weights[i]; if (t <= 0) return p[i]; }
+  return p[p.length - 1];
+}
+function newQ(kind) {
+  const S = QS[kind], p = pool();
+  if (!p.length) { S.q = null; return; }
+  let w = pickWeighted(p);
+  if (S.q && p.length > 1) for (let i = 0; i < 5 && w === S.q.w; i++) w = pickWeighted(p);
+  let src = p.length >= 4 ? p : WORDS.filter(o => o.g === w.g);
+  const others = shuffle(src.filter(o => o !== w && o.en !== w.en)).slice(0, 3);
+  S.q = {w, toEn: kind === "listen" || Math.random() < 0.5, opts: shuffle([w, ...others]), picked: null};
+  S.h.push(S.q); S.i = S.h.length - 1;
+}
+function drawQuiz(kind) {
+  const S = QS[kind];
+  if (!S.q) newQ(kind);
+  if (!S.q) { $("stage").innerHTML = empty(); return; }
+  const {w, toEn, opts, picked} = S.q, listen = kind === "listen";
+  let prompt;
+  if (listen) prompt = picked
+    ? `<div class="pic">${pic(w)}</div><div class="jp" lang="ja">${esc(w.jp)}</div>${kanaLine(w)}${ro(w)}${tip(w)}`
+    : `<button class="play" data-act="play" aria-label="Play the word">${SPK}</button>`;
+  else prompt = (toEn
+    ? `<div class="pic">${pic(w)}</div><div class="jp" lang="ja">${esc(w.jp)}</div>${kanaLine(w)}`
+    : `<div class="pic">${pic(w)}</div><div class="en big">${esc(w.en)}</div>`)
+    + (picked ? (toEn ? "" : `<div class="jp" lang="ja" style="font-size:28px">${esc(w.jp)}</div>`) + ro(w) + tip(w) : "");
+  const opt = (o, n) => {
+    let c = "choice";
+    if (picked) { if (o === w) c += " right"; else if (o === picked) c += " wrong"; }
+    const body = listen ? `<span><span class="cp">${pic(o)}</span> ${esc(o.en)}</span>`
+      : toEn ? `<span>${esc(o.en)}</span>`
+      : `<span><span lang="ja">${esc(o.jp)}</span>${save.set.ro ? `<small>${esc(o.ro)}</small>` : ""}</span>`;
+    return `<button class="${c}" data-opt="${esc(o.id)}" ${picked ? "disabled" : ""}><span class="key">${n + 1}</span>${body}</button>`;
+  };
+  const ask = listen ? "What did you hear?" : toEn ? "What does it mean?" : "How do you say it?";
+  $("stage").innerHTML = `
+    <div class="score"><span>${ask}</span><span>${S.r} right of ${S.n}</span></div>
+    <div class="card qcard">${(toEn && !listen) || picked ? sayBtn(w) : ""}${prompt}</div>
+    <div class="choices">${opts.map(opt).join("")}</div>
+    <div class="row three">
+      <button class="btn" data-act="backq" ${S.i > 0 ? "" : "disabled"}>‹ Back</button>
+      <button class="btn" data-act="retryq" ${picked ? "" : "disabled"}>Try again</button>
+      <button class="btn${picked ? " go" : ""}" data-act="nextq">Next ›</button>
+    </div>`;
+}
+function answer(kind, id) {
+  const S = QS[kind];
+  if (!S.q || S.q.picked) return;
+  const o = byId(id), w = S.q.w, s = st(w);
+  S.q.picked = o; S.n++;
+  if (o === w) { S.r++; s.r++; s.s++; if (s.s >= 2) { s.k = 1; s.l = 0; } }
+  else { s.x++; s.s = 0; s.k = 0; }
+  persist(); drawKnown(); drawGroups(); speak(w); drawQuiz(kind);
+}
+function quizNav(kind, a) {
+  const S = QS[kind];
+  if (a === "nextq") { if (S.i < S.h.length - 1) S.q = S.h[++S.i]; else newQ(kind); drawQuiz(kind); if (kind === "listen" && S.q && !S.q.picked) speak(S.q.w); }
+  else if (a === "backq") { if (S.i > 0) S.q = S.h[--S.i]; drawQuiz(kind); }
+  else if (a === "retryq") { if (!S.q || !S.q.picked) return; S.q.picked = null; S.q.opts = shuffle(S.q.opts); drawQuiz(kind); if (kind === "listen") speak(S.q.w); }
+}
+
+// ---------- picture match ----------
+let m = null;
+function newMatch() {
+  const set = shuffle(pool()).slice(0, 5);
+  m = {set, left: shuffle(set), right: shuffle(set), sel: null, done: [], miss: 0};
+}
+function drawMatch() {
+  if (!m) newMatch();
+  if (m.set.length < 2) { $("stage").innerHTML = save.group === "review" ? empty().replace("Nothing to review yet.", "Not enough words to match yet.") : empty(); m = null; return; }
+  const cls = (w, side) => "tile" + (side === "l" ? " p" : "") + (m.done.includes(w.id) ? " done" : "") + (m.sel && m.sel.side === side && m.sel.id === w.id ? " sel" : "");
+  const finished = m.done.length === m.set.length;
+  $("stage").innerHTML = `
+    <div class="count">Tap a picture, then its word</div>
+    <div class="match">
+      <div class="col">${m.left.map(w => `<button class="${cls(w,"l")}" data-tile="l" data-id="${esc(w.id)}" aria-label="${esc(w.en)}">${pic(w)}</button>`).join("")}</div>
+      <div class="col">${m.right.map(w => `<button class="${cls(w,"r")}" data-tile="r" data-id="${esc(w.id)}"><span class="tj" lang="ja">${esc(w.jp)}</span>${save.set.ro ? `<span class="tr">${esc(w.ro)}</span>` : ""}</button>`).join("")}</div>
+    </div>
+    ${finished ? `<div class="end"><p>${m.miss === 0 ? "Perfect round!" : `Done with ${m.miss} miss${m.miss === 1 ? "" : "es"}`}</p><div class="row"><button class="btn" data-act="samem">Same again</button><button class="btn go" data-act="nextm">Next round</button></div></div>` : ""}`;
+}
+function tapTile(side, id, el) {
+  const w = byId(id);
+  if (side === "r") speak(w);
+  if (!m.sel || m.sel.side === side) { m.sel = {side, id}; drawMatch(); return; }
+  if (m.sel.id === id) {
+    m.done.push(id); m.sel = null;
+    const s = st(w); s.r++; persist();
+    if (side === "l") speak(w);
+    drawMatch();
+  } else {
+    m.miss++;
+    const pw = byId(m.sel.side === "l" ? m.sel.id : id); st(pw).x++; persist(); drawGroups();
+    const other = document.querySelector(`[data-tile="${m.sel.side}"][data-id="${CSS.escape(m.sel.id)}"]`);
+    [el, other].forEach(t => t && t.classList.add("miss"));
+    m.sel = null;
+    setTimeout(drawMatch, 350);
+  }
+}
+
+// ---------- word list ----------
+let search = "", wf = "all", listRows = [];
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[?!'’]/g, "");
+function drawWords() {
+  if (!$("search")) {
+    $("stage").innerHTML = `
+      <input id="search" type="search" placeholder="Search Japanese, romaji or English" autocomplete="off" aria-label="Search words">
+      <div class="seg" id="wf">${[["all","All"],["learning","Learning"],["known","Known"]].map(([k,l]) => `<button data-wf="${k}">${l}</button>`).join("")}</div>
+      <div class="count" id="wcount"></div>
+      <ul class="list" id="wlist"></ul>`;
+    $("search").value = search;
+  }
+  document.querySelectorAll("#wf button").forEach(b => b.setAttribute("aria-pressed", b.dataset.wf === wf));
+  const qn = norm(search.trim());
+  listRows = pool().filter(w => {
+    const k = !!peek(w).k;
+    if (wf === "known" && !k) return false;
+    if (wf === "learning" && k) return false;
+    return !qn || [w.jp, w.kana, w.ro, w.en].some(f => norm(f).includes(qn));
+  });
+  $("wcount").textContent = `${listRows.length} word${listRows.length === 1 ? "" : "s"}`;
+  $("wlist").innerHTML = listRows.map(w => `<li>
+    <button class="wrow" data-say="${esc(w.id)}" aria-label="Hear ${esc(w.en)}">
+      <span class="wp">${pic(w)}</span>
+      <span class="wt"><span class="wj" lang="ja">${esc(w.jp)}</span>${showKana(w) ? ` <span class="wk" lang="ja">${esc(w.kana)}</span>` : ""}
+      <span class="we">${save.set.ro ? `<b>${esc(w.ro)}</b> · ` : ""}${esc(w.en)}</span>${w.tip ? `<span class="wtip">${esc(w.tip)}</span>` : ""}</span>
+    </button>
+    <button class="star" data-star="${esc(w.id)}" aria-pressed="${!!peek(w).k}" aria-label="Known">★</button></li>`).join("");
+}
+addEventListener("claude:export", e => e.detail.setRows("#wlist", listRows.map(w => ({Japanese: w.jp, Kana: w.kana, Romaji: w.ro, English: w.en, Tip: w.tip, Known: peek(w).k ? "yes" : "no"}))));
+
+// ---------- routing ----------
+const VIEWS = {cards: drawCards, quiz: () => drawQuiz("quiz"), listen: () => drawQuiz("listen"), match: drawMatch, words: drawWords};
+function draw() {
+  drawTabs(); drawGroups(); drawKnown();
+  if (save.mode !== "words") $("stage").innerHTML = "";
+  VIEWS[save.mode]();
+}
+function resetModes() { deck = []; QS.quiz = fresh(); QS.listen = fresh(); m = null; }
+document.querySelector(".tabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-mode]"); if (!b) return;
+  save.mode = b.dataset.mode; persist(); $("stage").innerHTML = ""; draw(); window.scrollTo(0,0);
+  if (save.mode === "listen" && QS.listen.q && !QS.listen.q.picked) speak(QS.listen.q.w);
+});
+$("groups").addEventListener("click", e => {
+  const b = e.target.closest("[data-g]"); if (!b) return;
+  save.group = b.dataset.g; persist(); resetModes(); draw();
+  if (save.mode === "listen" && QS.listen.q) speak(QS.listen.q.w);
+});
+$("stage").addEventListener("click", e => {
+  const star = e.target.closest("[data-star]");
+  if (star) { const s = st(byId(star.dataset.star)); s.k = s.k ? 0 : 1; if (s.k) s.l = 0; persist(); drawKnown(); drawGroups(); drawWords(); return; }
+  const fb = e.target.closest("[data-wf]");
+  if (fb) { wf = fb.dataset.wf; drawWords(); return; }
+  const say = e.target.closest("[data-say]");
+  if (say) { speak(byId(say.dataset.say)); return; }
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    const a = act.dataset.act;
+    if (a === "know") cardStep(true);
+    else if (a === "learning") cardStep(false);
+    else if (a === "cback") cardMove(-1);
+    else if (a === "cnext") cardMove(1);
+    else if (a === "play") speak(QS.listen.q?.w);
+    else if (a === "nextq" || a === "backq" || a === "retryq") quizNav(save.mode, a);
+    else if (a === "samem") { m = {set: m.set, left: shuffle(m.set), right: shuffle(m.set), sel: null, done: [], miss: 0}; drawMatch(); }
+    else if (a === "nextm") { newMatch(); drawMatch(); }
+    return;
+  }
+  const opt = e.target.closest("[data-opt]");
+  if (opt) { answer(save.mode, opt.dataset.opt); return; }
+  const tile = e.target.closest("[data-tile]");
+  if (tile) { tapTile(tile.dataset.tile, tile.dataset.id, tile); return; }
+  if (e.target.closest("#flip")) cardFlip();
+});
+$("stage").addEventListener("input", e => {
+  if (e.target.id === "search") { search = e.target.value; drawWords(); window.claude?.hot?.snapshot?.(() => ({search})); }
+});
+
+// swipe flashcards on a phone
+let touch = null;
+$("stage").addEventListener("touchstart", e => { if (save.mode === "cards" && e.touches.length === 1) touch = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive: true});
+$("stage").addEventListener("touchend", e => {
+  if (!touch || save.mode !== "cards") return;
+  const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y; touch = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) cardMove(dx < 0 ? 1 : -1);
+});
+
+// keyboard shortcuts
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$("dlg").hidden || !$("setDlg").hidden) { if (e.key === "Escape") { $("dlg").hidden = true; $("setDlg").hidden = true; } return; }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase(), mode = save.mode;
+  let done = true;
+  if (mode === "cards") {
+    if (k === " " || k === "enter") cardFlip();
+    else if (k === "arrowright") cardMove(1);
+    else if (k === "arrowleft") cardMove(-1);
+    else if (k === "1") cardStep(false);
+    else if (k === "2") cardStep(true);
+    else if (k === "s") speak(deck[pos]);
+    else done = false;
+  } else if (mode === "quiz" || mode === "listen") {
+    const S = QS[mode];
+    if (/^[1-4]$/.test(k) && S.q && !S.q.picked) answer(mode, S.q.opts[+k - 1]?.id);
+    else if (k === "arrowright" || k === "enter") quizNav(mode, "nextq");
+    else if (k === "arrowleft") quizNav(mode, "backq");
+    else if (k === "r") quizNav(mode, "retryq");
+    else if (k === "s" || k === " ") speak(S.q?.w);
+    else done = false;
+  } else if (mode === "words" && k === "/") { $("search")?.focus(); }
+  else done = false;
+  if (done) e.preventDefault();
+});
+
+// settings
+const SETS = [["ro","set-ro"],["en","set-en"],["slow","set-slow"]];
+$("gear").addEventListener("click", () => { SETS.forEach(([k,id]) => $(id).checked = !!save.set[k]); $("setDlg").hidden = false; });
+$("setClose").addEventListener("click", () => { $("setDlg").hidden = true; });
+SETS.forEach(([k,id]) => $(id).addEventListener("change", () => {
+  save.set[k] = $(id).checked ? 1 : 0; persist();
+  if (save.mode === "words") drawWords(); else { flipped = false; VIEWS[save.mode](); }
+}));
+$("reset").addEventListener("click", () => { $("dlg").hidden = false; });
+$("no").addEventListener("click", () => { $("dlg").hidden = true; });
+$("yes").addEventListener("click", () => {
+  save.w = {}; persist(); $("dlg").hidden = true; resetModes(); draw();
+});
+
+const boot = d => { if (d && typeof d.search === "string") search = d.search; draw(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
